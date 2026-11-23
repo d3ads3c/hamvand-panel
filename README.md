@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# هم‌وند | پنل مدیریت
 
-## Getting Started
+پنل مدیریتی راست‌چین و فارسی برای مرور فعالیت‌های مجموعه، مدیریت کمپین‌ها، محصولات، سفارش‌ها، حمایت‌ها، پرداخت‌ها و تنظیمات.
 
-First, run the development server:
+## اجرا
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+پنل به‌صورت پیش‌فرض در [http://localhost:3000](http://localhost:3000) در دسترس است.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## صفحه‌ها
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/` و `/dashboard` — داشبورد و نمای کلی
+- `/campaigns` و `/campaigns/new` — فهرست و فرم ایجاد کمپین
+- `/products` و `/products/new` — فهرست و فرم افزودن محصول
+- `/orders` و `/orders/shipments` — سفارش‌ها و ارسال‌ها
+- `/donates` و `/donates/recurring` — حمایت‌ها و حمایت‌های ماهانه
+- `/payments` و `/payments/transactions` — پرداخت‌ها و تراکنش‌ها
+- `/settings`، `/settings/users` و `/settings/permissions` — تنظیمات، اعضای تیم و دسترسی بخش‌ها
 
-## Learn More
+صفحه‌های جزئیات نیز از مسیرهای تودرتوی هر بخش در دسترس‌اند.
 
-To learn more about Next.js, take a look at the following resources:
+## اتصال داده
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+فرم‌های محتوایی فعلی امکان ایجاد، ویرایش، جست‌وجو، فیلتر و خروجی CSV دارند؛ داده‌های این پیش‌نمایش فقط در `localStorage` مرورگر فعلی ذخیره می‌شوند و با پایگاه‌داده همگام نیستند. بخش‌های مالی، اعضا و پرداخت‌ها تا اتصال API واقعی خالی و فقط‌خواندنی هستند. هیچ حمایت، پرداخت یا عضو نمونه‌ای به‌عنوان داده واقعی نمایش داده نمی‌شود.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+برای ساخت جداول PostgreSQL، پایگاه‌داده مقصد را انتخاب کنید و فایل مهاجرت را فقط یک بار روی پایگاه‌داده خالی اجرا کنید:
 
-## Deploy on Vercel
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_initial_schema.sql
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+این دستور فقط شِما را می‌سازد؛ به‌تنهایی وب‌سایت را به PostgreSQL وصل نمی‌کند. برای اتصال تولیدی هنوز باید API سمت سرور، احراز هویت و مجوزهای مدیر، ذخیره‌سازی امن فایل و درگاه پرداخت پیاده‌سازی و پیکربندی شوند. جزئیات قراردادها در [website.md](./website.md) آمده است.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## نکته امنیتی
+
+این نسخه رابط کاربری پیش‌نمایش است و احراز هویت یا کنترل دسترسی سمت سرور ندارد. از آن برای اطلاعات واقعی اعضا یا مالی استفاده نکنید و تنظیمات محلی مرورگر را مجوز دسترسی تلقی نکنید.
+
+## بررسی
+
+```bash
+pnpm lint
+pnpm build
+```
