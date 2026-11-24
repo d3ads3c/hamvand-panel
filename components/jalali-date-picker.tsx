@@ -3,12 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/icon";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Left, Right } from "@hugeicons/core-free-icons";
 
 type DateParts = { year: number; month: number; day: number };
 
 const monthNames = [
-  "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-  "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
 ];
 
 const weekNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
@@ -22,7 +34,10 @@ function mod(a: number, b: number) {
 }
 
 function isLeapJalaali(year: number) {
-  const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+  const breaks = [
+    -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097,
+    2192, 2262, 2324, 2394, 2456, 3178,
+  ];
   const bl = breaks.length;
   let jp = breaks[0];
   let jump = 0;
@@ -42,7 +57,16 @@ function isLeapJalaali(year: number) {
 
   if (jump !== 0) n = n - jump + div(n + jump, jump);
   n = mod(n, 33);
-  return n === 1 || n === 5 || n === 9 || n === 13 || n === 17 || n === 22 || n === 26 || n === 30;
+  return (
+    n === 1 ||
+    n === 5 ||
+    n === 9 ||
+    n === 13 ||
+    n === 17 ||
+    n === 22 ||
+    n === 26 ||
+    n === 30
+  );
 }
 
 function jalaliMonthLength(year: number, month: number) {
@@ -51,18 +75,28 @@ function jalaliMonthLength(year: number, month: number) {
   return isLeapJalaali(year) ? 30 : 29;
 }
 
-function gregorianToJalali(date: Date): DateParts {
+function gregorianToJalali(date: Date, timeZone?: string): DateParts {
   const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     year: "numeric",
     month: "numeric",
     day: "numeric",
+    timeZone,
   }).formatToParts(date);
   const get = (type: Intl.DateTimeFormatPartTypes) => {
     const raw = parts.find((part) => part.type === type)?.value ?? "0";
-    const normalized = raw.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+    const normalized = raw.replace(/[۰-۹]/g, (digit) =>
+      String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)),
+    );
     return Number(normalized);
   };
   return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+function timestampToJalaliDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const { year, month, day } = gregorianToJalali(date, "UTC");
+  return `${year}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
 }
 
 function jalaliToGregorian(jy: number, jm: number, jd: number) {
@@ -78,11 +112,29 @@ function jalaliToGregorian(jy: number, jm: number, jd: number) {
         const parts = formatter.formatToParts(date);
         const get = (type: Intl.DateTimeFormatPartTypes) =>
           Number(parts.find((part) => part.type === type)?.value);
-        if (get("year") === jy && get("month") === jm && get("day") === jd) return date;
+        if (get("year") === jy && get("month") === jm && get("day") === jd)
+          return date;
       }
     }
   }
   return new Date(jy + 621, jm - 1, jd);
+}
+
+export function jalaliDateToTimestamp(value: string) {
+  const normalized = value.replace(/[۰-۹]/g, (digit) =>
+    String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)),
+  );
+  const match = normalized.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if (!match) throw new RangeError(`Invalid Jalali date: ${value}`);
+
+  const date = jalaliToGregorian(
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+  );
+  return new Date(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+  ).toISOString();
 }
 
 function toPersianDigits(value: number | string) {
@@ -106,7 +158,12 @@ export function JalaliDatePicker({
   const popoverRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const today = gregorianToJalali(new Date());
-  const [view, setView] = useState<DateParts>({ year: today.year, month: today.month, day: 1 });
+  const [view, setView] = useState<DateParts>({
+    year: today.year,
+    month: today.month,
+    day: 1,
+  });
+  const selectedDate = timestampToJalaliDate(value);
 
   useEffect(() => {
     if (!open) return;
@@ -138,7 +195,10 @@ export function JalaliDatePicker({
   useEffect(() => {
     function handleOutside(event: MouseEvent) {
       const target = event.target as Node;
-      if (!rootRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
+      if (
+        !rootRef.current?.contains(target) &&
+        !popoverRef.current?.contains(target)
+      ) {
         setOpen(false);
       }
     }
@@ -147,27 +207,44 @@ export function JalaliDatePicker({
   }, []);
 
   useEffect(() => {
-    const normalized = value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
-    const match = normalized.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-    if (match) setView({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) });
-  }, [value]);
+    const match = selectedDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if (match)
+      setView({
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+      });
+  }, [selectedDate]);
 
   const monthLength = jalaliMonthLength(view.year, view.month);
-  const gregorianDate = useMemo(() => jalaliToGregorian(view.year, view.month, 1), [view.year, view.month]);
+  const gregorianDate = useMemo(
+    () => jalaliToGregorian(view.year, view.month, 1),
+    [view.year, view.month],
+  );
   const startOffset = mod(gregorianDate.getDay() + 1, 7);
 
   function moveMonth(amount: number) {
     setView((current) => {
       let month = current.month + amount;
       let year = current.year;
-      if (month > 12) { month = 1; year += 1; }
-      if (month < 1) { month = 12; year -= 1; }
+      if (month > 12) {
+        month = 1;
+        year += 1;
+      }
+      if (month < 1) {
+        month = 12;
+        year -= 1;
+      }
       return { year, month, day: 1 };
     });
   }
 
   function selectDay(day: number) {
-    onChange(`${view.year}/${String(view.month).padStart(2, "0")}/${String(day).padStart(2, "0")}`);
+    onChange(
+      jalaliDateToTimestamp(
+        `${view.year}/${String(view.month).padStart(2, "0")}/${String(day).padStart(2, "0")}`,
+      ),
+    );
     setView((current) => ({ ...current, day }));
     setOpen(false);
   }
@@ -182,52 +259,88 @@ export function JalaliDatePicker({
           onClick={() => setOpen((current) => !current)}
           className="flex h-11 items-center justify-between rounded-[9px] border border-[#e5ebe6] bg-[#fcfdfc] px-3 text-xs font-normal text-[#35463d] outline-none transition focus:border-[#8fb39f] focus:ring-2 focus:ring-[#edf4ef]"
         >
-          <span className={value ? "text-[#35463d]" : "text-[#adb5b0]"}>{value ? value.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]) : placeholder}</span>
+          <span className={selectedDate ? "text-[#35463d]" : "text-[#adb5b0]"}>
+            {selectedDate
+              ? selectedDate.replace(
+                  /\d/g,
+                  (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)],
+                )
+              : placeholder}
+          </span>
           <Icon name="calendar" size={17} />
         </button>
       </label>
 
-      {open && createPortal(
-        <div
-          ref={popoverRef}
-          className="fixed z-[100] w-[280px] rounded-[12px] border border-[#e5ebe6] bg-white p-3 shadow-[0_16px_40px_rgba(35,64,48,.14)]"
-          style={{ top: position.top, left: position.left }}
-        >
-          <div className="mb-3 flex h-9 items-center justify-between">
-            <button type="button" onClick={() => moveMonth(-1)} className="grid h-8 w-8 place-items-center rounded-[8px] text-[#7d8982] hover:bg-[#f3f6f4]" aria-label="ماه قبل">›</button>
-            <strong className="text-xs text-[#34443b]">{monthNames[view.month - 1]} {toPersianDigits(view.year)}</strong>
-            <button type="button" onClick={() => moveMonth(1)} className="grid h-8 w-8 place-items-center rounded-[8px] text-[#7d8982] hover:bg-[#f3f6f4]" aria-label="ماه بعد">‹</button>
-          </div>
-          <div className="grid grid-cols-7 text-center">
-            {weekNames.map((name) => (
-              <span key={name} className="h-7 text-[9px] font-bold text-[#adb5b0]">{name}</span>
-            ))}
-            {Array.from({ length: startOffset }, (_, index) => <span key={`empty-${index}`} />)}
-            {Array.from({ length: monthLength }, (_, index) => {
-              const day = index + 1;
-              const selected = value === `${view.year}/${String(view.month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
-              const isToday = today.year === view.year && today.month === view.month && today.day === day;
-              return (
-                <button
-                  type="button"
-                  key={day}
-                  onClick={() => selectDay(day)}
-                  className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[10px] transition ${
-                    selected
-                      ? "bg-[#317253] font-bold text-white"
-                      : isToday
-                        ? "border border-[#91b19f] text-[#317253]"
-                        : "text-[#657269] hover:bg-[#edf4ef]"
-                  }`}
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            className="fixed z-[100] w-[280px] rounded-[12px] border border-[#e5ebe6] bg-white p-3 shadow-[0_16px_40px_rgba(35,64,48,.14)]"
+            style={{ top: position.top, left: position.left }}
+          >
+            <div className="mb-3 flex h-9 items-center justify-between">
+              <button
+                type="button"
+                onClick={() => moveMonth(-1)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-[#7d8982] hover:bg-[#f3f6f4]"
+                aria-label="ماه قبل"
+              >
+                <HugeiconsIcon icon={Right} size={20} />
+              </button>
+              <strong className="text-xs text-[#34443b]">
+                {monthNames[view.month - 1]} {toPersianDigits(view.year)}
+              </strong>
+              <button
+                type="button"
+                onClick={() => moveMonth(1)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-[#7d8982] hover:bg-[#f3f6f4]"
+                aria-label="ماه بعد"
+              >
+                <HugeiconsIcon icon={Left} size={20} />
+              </button>
+            </div>
+            <div className="grid grid-cols-7 text-center">
+              {weekNames.map((name) => (
+                <span
+                  key={name}
+                  className="h-7 text-[9px] font-bold text-[#adb5b0]"
                 >
-                  {toPersianDigits(day)}
-                </button>
-              );
-            })}
-          </div>
-        </div>,
-        document.body,
-      )}
+                  {name}
+                </span>
+              ))}
+              {Array.from({ length: startOffset }, (_, index) => (
+                <span key={`empty-${index}`} />
+              ))}
+              {Array.from({ length: monthLength }, (_, index) => {
+                const day = index + 1;
+                const selected =
+                  selectedDate ===
+                  `${view.year}/${String(view.month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
+                const isToday =
+                  today.year === view.year &&
+                  today.month === view.month &&
+                  today.day === day;
+                return (
+                  <button
+                    type="button"
+                    key={day}
+                    onClick={() => selectDay(day)}
+                    className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[10px] transition ${
+                      selected
+                        ? "bg-[#317253] font-bold text-white"
+                        : isToday
+                          ? "border border-[#91b19f] text-[#317253]"
+                          : "text-[#657269] hover:bg-[#edf4ef]"
+                    }`}
+                  >
+                    {toPersianDigits(day)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
