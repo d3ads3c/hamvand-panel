@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
 
 export async function GET() {
+  const user = await getPanelUser();
+  if (!user) {
+    return NextResponse.json({ success: false, message: "ابتدا وارد پنل شوید." }, { status: 401 });
+  }
+  if (!hasPanelPermission(user, "campaigns")) {
+    return NextResponse.json({ success: false, message: "دسترسی ندارید." }, { status: 403 });
+  }
+
   try {
     const result = await pool.query("SELECT * FROM campaigns");
 
@@ -20,6 +29,17 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const user = await getPanelUser();
+  if (!user) {
+    return NextResponse.json({ success: false, message: "ابتدا وارد پنل شوید." }, { status: 401 });
+  }
+  if (!hasPanelPermission(user, "campaigns")) {
+    return NextResponse.json({ success: false, message: "دسترسی ندارید." }, { status: 403 });
+  }
+  if (request.headers.get("origin") !== request.nextUrl.origin) {
+    return NextResponse.json({ success: false, message: "درخواست نامعتبر است." }, { status: 403 });
+  }
+
   try {
     const data = await request.json();
     console.log(data);

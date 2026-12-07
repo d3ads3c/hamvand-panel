@@ -1,5 +1,7 @@
 
 import { Icon, type IconName } from "@/components/icon";
+import { notFound } from "next/navigation";
+import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
 
 const stats = [
   { title: "فروش کل", value: "۲۸۴٬۵۰۰٬۰۰۰", unit: "تومان", change: "۱۲٪+", trend: "up", icon: "wallet" as IconName },
@@ -15,7 +17,10 @@ const orders = [
   { id: "۲۳۸۲", name: "علی رضایی", item: "حمایت ماهانه", amount: "۳۰۰٬۰۰۰", status: "پرداخت‌شده", time: "۲ ساعت پیش", initials: "ع ر" },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const user = await getPanelUser();
+  if (!user || !hasPanelPermission(user, "dashboard")) notFound();
+
   return (
     <div className="mx-auto max-w-[1500px] px-3 py-5 pb-24 md:px-5 md:py-[30px] md:pb-[45px] xl:px-8">
           <section className="mb-[22px] flex items-end justify-between sm:items-center">
