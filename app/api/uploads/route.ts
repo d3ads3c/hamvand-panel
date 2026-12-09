@@ -1,0 +1,64 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { NextRequest, NextResponse } from "next/server";
+import { getPanelUser } from "@/lib/panel-auth";
+
+const storageDirectory = "/var/www/storage/";
+const maxFileSize = 12 * 1024 * 1024;
+const allowedTypes = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+  ["image/gif", "gif"],
+  ["image/avif", "avif"],
+]);
+
+export async function POST(request: NextRequest) {
+  const user = await getPanelUser();
+  if (!user) {
+    return NextResponse.json({ error: "ابتدا وارد پنل شوید." }, { status: 401 });
+  }
+  if (request.headers.get("origin") !== request.nextUrl.origin) {
+    return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxFileSize + 64 * 1024) {
+    return NextResponse.json({ error: "حجم فایل باید کمتر از ۱۲ مگابایت باشد." }, { status: 413 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "فرم فایل معتبر نیست." }, { status: 400 });
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "فایلی برای بارگذاری انتخاب نشده است." }, { status: 400 });
+  }
+  if (file.size === 0 || file.size > maxFileSize) {
+    return NextResponse.json({ error: "حجم فایل باید بین ۱ بایت تا ۱۲ مگابایت باشد." }, { status: 413 });
+  }
+  const extension = allowedTypes.get(file.type);
+  if (!extension) {
+    return NextResponse.json({ error: "فقط فایل‌های تصویری JPG، PNG، WebP، GIF و AVIF مجاز هستند." }, { status: 415 });
+  }
+
+  const filename = `${randomUUID()}.${extension}`;
+  try {
+    await mkdir(storageDirectory, { recursive: true });
+    await writeFile(path.join(storageDirectory, filename), Buffer.from(await file.arrayBuffer()), {
+      flag: "wx",
+      mode: 0o640,
+    });
+    return NextResponse.json({ url: `/api/uploads/${filename}` }, { status: 201 });
+  } catch (error) {
+    console.error("[Save uploaded file]:", error);
+    return NextResponse.json(
+      { error: "ذخیره فایل انجام نشد. دسترسی نوشتن در مسیر ذخیره‌سازی را بررسی کنید." },
+      { status: 500 },
+    );
+  }
+}

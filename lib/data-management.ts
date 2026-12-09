@@ -12,12 +12,16 @@ export type ManagedField = {
   required?: boolean;
   nullable?: boolean;
   readOnly?: boolean;
+  reference?: "campaigns" | "poyesh";
+  choices?: { value: string; label: string }[];
 };
 
 export type ManagedTable = {
   name: string;
+  route: string;
   label: string;
   description: string;
+  group: "content" | "supporters" | "finance" | "members";
   permission:
     | "campaigns"
     | "products"
@@ -40,8 +44,10 @@ const generatedId = (name: string, label: string): ManagedField => ({
 export const MANAGED_TABLES: ManagedTable[] = [
   {
     name: "campaigns",
+    route: "campaigns",
     label: "کمپین‌ها",
     description: "کمپین‌ها، هدف مالی و بازه‌ی برگزاری",
+    group: "content",
     permission: "campaigns",
     idType: "integer",
     searchFields: ["name", "desc", "slug", "status"],
@@ -60,8 +66,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "products",
+    route: "products",
     label: "محصولات",
     description: "محصولات و بسته‌های قابل عرضه",
+    group: "content",
     permission: "products",
     idType: "uuid",
     searchFields: ["name", "slug", "category", "summary", "status"],
@@ -86,8 +94,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "customers",
+    route: "customers",
     label: "اعضا و مشتریان",
     description: "حساب‌های اعضا و اطلاعات تماس",
+    group: "members",
     permission: "members",
     idType: "integer",
     searchFields: ["phone", "full_name", "email", "status"],
@@ -104,8 +114,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "contact_messages",
+    route: "contact-messages",
     label: "پیام‌های تماس",
     description: "پیام‌های دریافتی و وضعیت پیگیری",
+    group: "supporters",
     permission: "supporters",
     idType: "uuid",
     searchFields: ["name", "email", "subject", "body", "status"],
@@ -121,8 +133,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "noncash_submissions",
+    route: "noncash-submissions",
     label: "درخواست‌های حمایت غیرنقدی",
     description: "پیشنهاد کالا یا مهارت برای حمایت",
+    group: "supporters",
     permission: "supporters",
     idType: "uuid",
     searchFields: ["kind", "category", "name", "phone", "location", "details", "status"],
@@ -141,8 +155,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "articles",
+    route: "articles",
     label: "مقاله‌ها",
     description: "محتوای تحریریه و وضعیت انتشار",
+    group: "content",
     permission: "campaigns",
     idType: "uuid",
     searchFields: ["slug", "title", "category", "excerpt", "status"],
@@ -163,8 +179,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "programs",
+    route: "programs",
     label: "برنامه‌ها",
     description: "برنامه‌های هم‌وند و زمان‌بندی انتشار",
+    group: "content",
     permission: "campaigns",
     idType: "uuid",
     searchFields: ["slug", "title", "category", "summary", "status"],
@@ -186,8 +204,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "home_slides",
+    route: "home-slides",
     label: "اسلایدهای صفحه اصلی",
     description: "بنرها، پیوندها و زمان نمایش صفحه اصلی",
+    group: "content",
     permission: "campaigns",
     idType: "uuid",
     searchFields: ["title", "category", "description", "link_url"],
@@ -210,8 +230,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "impact_stats",
+    route: "impact-stats",
     label: "آمار اثرگذاری",
     description: "شاخص‌ها و اعداد اثرگذاری نمایش‌داده‌شده در سایت",
+    group: "content",
     permission: "campaigns",
     idType: "uuid",
     searchFields: ["label", "suffix", "source_note"],
@@ -228,8 +250,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "gallary",
+    route: "gallery",
     label: "گالری",
     description: "رسانه‌ها و پیوندهای گالری سایت",
+    group: "content",
     permission: "campaigns",
     idType: "integer",
     searchFields: ["title", "desc", "link", "status"],
@@ -244,8 +268,10 @@ export const MANAGED_TABLES: ManagedTable[] = [
   },
   {
     name: "poyesh",
+    route: "poyesh",
     label: "پویش‌ها",
     description: "پویش‌های محتوایی و نشانی آن‌ها",
+    group: "content",
     permission: "campaigns",
     idType: "integer",
     searchFields: ["title", "desc", "status", "serial", "slug"],
@@ -259,10 +285,77 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "img", label: "نشانی تصویر", type: "text", required: true },
     ],
   },
+  {
+    name: "transactions",
+    route: "transactions",
+    label: "تراکنش‌ها",
+    description: "پرداخت‌های ثبت‌شده برای کمپین‌ها و پویش‌ها",
+    group: "finance",
+    permission: "payments",
+    idType: "uuid",
+    searchFields: ["donor_name", "tracking_code", "payment_method", "status"],
+    fields: [
+      generatedId("id", "شناسه"),
+      { name: "campaign_id", label: "کمپین مرتبط", type: "number", nullable: true, reference: "campaigns" },
+      { name: "poyesh_id", label: "پویش مرتبط", type: "number", nullable: true, reference: "poyesh" },
+      { name: "amount", label: "مبلغ (تومان)", type: "number", required: true },
+      { name: "donor_name", label: "نام پرداخت‌کننده", type: "text", nullable: true },
+      { name: "donor_phone", label: "شماره تماس", type: "text", nullable: true },
+      { name: "payment_method", label: "روش پرداخت", type: "text", nullable: true },
+      { name: "tracking_code", label: "کد پیگیری", type: "text", nullable: true },
+      {
+        name: "status",
+        label: "وضعیت",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "pending", label: "در انتظار" },
+          { value: "paid", label: "پرداخت‌شده" },
+          { value: "failed", label: "ناموفق" },
+          { value: "refunded", label: "بازپرداخت‌شده" },
+        ],
+      },
+      { name: "created_at", label: "زمان ثبت", type: "datetime", readOnly: true },
+      { name: "paid_at", label: "زمان پرداخت", type: "datetime", nullable: true },
+    ],
+  },
+  {
+    name: "reviews",
+    route: "reviews",
+    label: "دیدگاه‌ها",
+    description: "بازخوردهای ثبت‌شده برای کمپین‌ها و پویش‌ها",
+    group: "supporters",
+    permission: "campaigns",
+    idType: "uuid",
+    searchFields: ["reviewer_name", "body", "status"],
+    fields: [
+      generatedId("id", "شناسه"),
+      { name: "campaign_id", label: "کمپین مرتبط", type: "number", nullable: true, reference: "campaigns" },
+      { name: "poyesh_id", label: "پویش مرتبط", type: "number", nullable: true, reference: "poyesh" },
+      { name: "reviewer_name", label: "نام نویسنده", type: "text", required: true },
+      { name: "rating", label: "امتیاز (۱ تا ۵)", type: "number", required: true },
+      { name: "body", label: "متن دیدگاه", type: "text", required: true },
+      {
+        name: "status",
+        label: "وضعیت انتشار",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "pending", label: "در انتظار بررسی" },
+          { value: "approved", label: "تأییدشده" },
+          { value: "rejected", label: "ردشده" },
+        ],
+      },
+      { name: "created_at", label: "زمان ثبت", type: "datetime", readOnly: true },
+    ],
+  },
 ];
 
 export const MANAGED_TABLE_BY_NAME = new Map(
   MANAGED_TABLES.map((table) => [table.name, table]),
+);
+export const MANAGED_TABLE_BY_ROUTE = new Map(
+  MANAGED_TABLES.map((table) => [table.route, table]),
 );
 
 export function getManagedField(table: ManagedTable, name: string) {

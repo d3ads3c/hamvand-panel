@@ -1,19 +1,19 @@
 import { notFound, redirect } from "next/navigation";
 import DataTableManager from "@/components/data-table-manager";
 import PageTemplate from "@/components/pageTemplate";
+import { MANAGED_TABLE_BY_ROUTE } from "@/lib/data-management";
 import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
-import { MANAGED_TABLE_BY_NAME } from "@/lib/data-management";
 
-export default async function ManagedDataPage({
+export default async function ManagedResourcePage({
   params,
 }: {
-  params: Promise<{ table: string }>;
+  params: Promise<{ resource: string }>;
 }) {
   const user = await getPanelUser();
   if (!user) redirect("/login");
 
-  const { table: name } = await params;
-  const table = MANAGED_TABLE_BY_NAME.get(name);
+  const { resource } = await params;
+  const table = MANAGED_TABLE_BY_ROUTE.get(resource);
   if (!table || !hasPanelPermission(user, table.permission)) notFound();
 
   return (

@@ -25,6 +25,9 @@ function parseValue(field: ManagedField, value: unknown): { value: unknown } | {
     case "text": {
       if (typeof value !== "string") return { error: `مقدار «${field.label}» باید متن باشد.` };
       const trimmed = value.trim();
+      if (field.choices && !field.choices.some((choice) => choice.value === trimmed)) {
+        return { error: `مقدار «${field.label}» معتبر نیست.` };
+      }
       return field.required && !trimmed
         ? { error: `مقدار «${field.label}» الزامی است.` }
         : { value: trimmed };
@@ -91,6 +94,14 @@ function parseRecord(
     const parsed = parseValue(field, body[field.name]);
     if ("error" in parsed) return parsed;
     values[field.name] = parsed.value;
+  }
+  if (
+    (table.name === "transactions" || table.name === "reviews") &&
+    "campaign_id" in body &&
+    "poyesh_id" in body &&
+    Boolean(values.campaign_id) === Boolean(values.poyesh_id)
+  ) {
+    return { error: "یک کمپین یا یک پویش را انتخاب کنید." };
   }
   return { values };
 }

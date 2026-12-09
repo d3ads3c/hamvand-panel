@@ -100,24 +100,24 @@ function timestampToJalaliDate(value: string) {
 }
 
 function jalaliToGregorian(jy: number, jm: number, jd: number) {
+  if (jm < 1 || jm > 12 || jd < 1 || jd > jalaliMonthLength(jy, jm)) {
+    throw new RangeError(`Invalid Jalali date: ${jy}/${jm}/${jd}`);
+  }
   const formatter = new Intl.DateTimeFormat("en-US-u-ca-persian", {
     year: "numeric",
     month: "numeric",
     day: "numeric",
+    timeZone: "UTC",
   });
-  for (let year = jy + 620; year <= jy + 622; year += 1) {
-    for (let month = 1; month <= 12; month += 1) {
-      for (let day = 1; day <= 31; day += 1) {
-        const date = new Date(year, month - 1, day);
-        const parts = formatter.formatToParts(date);
-        const get = (type: Intl.DateTimeFormatPartTypes) =>
-          Number(parts.find((part) => part.type === type)?.value);
-        if (get("year") === jy && get("month") === jm && get("day") === jd)
-          return date;
-      }
-    }
+  const approximateStart = Date.UTC(jy + 621, 2, 17);
+  for (let offset = 0; offset < 8; offset += 1) {
+    const date = new Date(approximateStart + offset * 86400000);
+    const parts = formatter.formatToParts(date);
+    const get = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(parts.find((part) => part.type === type)?.value);
+    if (get("year") === jy && get("month") === jm && get("day") === jd) return date;
   }
-  return new Date(jy + 621, jm - 1, jd);
+  throw new RangeError(`Invalid Jalali date: ${jy}/${jm}/${jd}`);
 }
 
 export function jalaliDateToTimestamp(value: string) {
@@ -132,9 +132,7 @@ export function jalaliDateToTimestamp(value: string) {
     Number(match[2]),
     Number(match[3]),
   );
-  return new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
-  ).toISOString();
+  return date.toISOString();
 }
 
 function toPersianDigits(value: number | string) {
@@ -158,12 +156,17 @@ export function JalaliDatePicker({
   const popoverRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const today = gregorianToJalali(new Date());
-  const [view, setView] = useState<DateParts>({
-    year: today.year,
-    month: today.month,
-    day: 1,
-  });
   const selectedDate = timestampToJalaliDate(value);
+  const [view, setView] = useState<DateParts>(() => {
+    const match = selectedDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    return match
+      ? {
+          year: Number(match[1]),
+          month: Number(match[2]),
+          day: Number(match[3]),
+        }
+      : { year: today.year, month: today.month, day: 1 };
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -205,16 +208,6 @@ export function JalaliDatePicker({
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
-
-  useEffect(() => {
-    const match = selectedDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-    if (match)
-      setView({
-        year: Number(match[1]),
-        month: Number(match[2]),
-        day: Number(match[3]),
-      });
-  }, [selectedDate]);
 
   const monthLength = jalaliMonthLength(view.year, view.month);
   const gregorianDate = useMemo(

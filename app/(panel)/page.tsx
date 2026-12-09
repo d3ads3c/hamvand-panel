@@ -1,152 +1,389 @@
-
-import { Icon, type IconName } from "@/components/icon";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon, type IconName } from "@/components/icon";
 import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
+import { formatJalaliDate, formatToman } from "@/lib/formatters";
+import pool from "@/lib/db";
 
-const stats = [
-  { title: "فروش کل", value: "۲۸۴٬۵۰۰٬۰۰۰", unit: "تومان", change: "۱۲٪+", trend: "up", icon: "wallet" as IconName },
-  { title: "سفارش‌ها", value: "۲٬۸۹۶", unit: "سفارش", change: "۸٪+", trend: "up", icon: "order" as IconName },
-  { title: "حمایت‌کنندگان", value: "۱٬۴۳۲", unit: "نفر", change: "۶٪+", trend: "up", icon: "users" as IconName },
-  { title: "تبدیل کمپین‌ها", value: "۱۸٫۶", unit: "درصد", change: "۲٪-", trend: "down", icon: "trend" as IconName },
-];
+type Summary = {
+  total: string;
+  collected: string;
+  target: string;
+  active: string;
+};
 
-const orders = [
-  { id: "۲۳۸۵", name: "مریم احمدی", item: "پک حمایت دی ماه", amount: "۸۹۰٬۰۰۰", status: "پرداخت‌شده", time: "۱۲ دقیقه پیش", initials: "م ا" },
-  { id: "۲۳۸۴", name: "سینا کرمی", item: "کتاب سفر امید", amount: "۴۵۰٬۰۰۰", status: "در حال پردازش", time: "۴۷ دقیقه پیش", initials: "س ک" },
-  { id: "۲۳۸۳", name: "الناز نوری", item: "بسته آموزشی", amount: "۱٬۲۰۰٬۰۰۰", status: "ارسال‌شده", time: "۱ ساعت پیش", initials: "ا ن" },
-  { id: "۲۳۸۲", name: "علی رضایی", item: "حمایت ماهانه", amount: "۳۰۰٬۰۰۰", status: "پرداخت‌شده", time: "۲ ساعت پیش", initials: "ع ر" },
-];
+type RecentTransaction = {
+  id: string;
+  amount: string;
+  donor_name: string | null;
+  status: string;
+  created_at: Date;
+  campaign_name: string | null;
+  poyesh_title: string | null;
+};
+
+type RecentCampaign = {
+  id: number;
+  name: string;
+  target: number;
+  donated: number;
+  status: string;
+};
+
+type RecentReview = {
+  id: string;
+  reviewer_name: string;
+  rating: number;
+  body: string;
+  created_at: Date;
+};
+
+const zeroSummary: Summary = { total: "0", collected: "0", target: "0", active: "0" };
+const currency = (amount: number | string) => `${formatToman(amount)} تومان`;
+
+const statusLabels: Record<string, string> = {
+  pending: "در انتظار",
+  paid: "پرداخت‌شده",
+  failed: "ناموفق",
+  refunded: "بازپرداخت‌شده",
+};
 
 export default async function Home() {
   const user = await getPanelUser();
   if (!user || !hasPanelPermission(user, "dashboard")) notFound();
 
+  const canManageCampaigns = hasPanelPermission(user, "campaigns");
+  const canManageMembers = hasPanelPermission(user, "members");
+  const canViewPayments = hasPanelPermission(user, "payments");
+  const canViewReviews = hasPanelPermission(user, "campaigns");
+
+  let campaignSummary = zeroSummary;
+  let recentCampaigns: RecentCampaign[] = [];
+  let poyeshCount = 0;
+  let customersCount = 0;
+  let transactionCount = 0;
+  let paidTotal = 0;
+  let recentTransactions: RecentTransaction[] = [];
+  let monthlyTotals: { month: string; amount: number; count: number }[] = [];
+  let reviewCount = 0;
+  let pendingReviews = 0;
+  let recentReviews: RecentReview[] = [];
+
+  try {
+    const [
+      campaignSummaryResult,
+      campaignRowsResult,
+      poyeshResult,
+      customersResult,
+      transactionSummaryResult,
+      transactionRowsResult,
+      monthRowsResult,
+      reviewSummaryResult,
+      reviewRowsResult,
+    ] = await Promise.all([
+      canManageCampaigns
+        ? pool.query<Summary>(
+            `SELECT count(*)::text AS total,
+                    coalesce(sum(donated), 0)::text AS collected,
+                    coalesce(sum(target), 0)::text AS target,
+                    count(*) FILTER (WHERE lower(status) IN ('active', 'فعال'))::text AS active
+             FROM campaigns`,
+          )
+        : Promise.resolve({ rows: [zeroSummary] }),
+      canManageCampaigns
+        ? pool.query<RecentCampaign>(
+            `SELECT id, name, target, donated, status
+             FROM campaigns ORDER BY id DESC LIMIT 4`,
+          )
+        : Promise.resolve({ rows: [] as RecentCampaign[] }),
+      canManageCampaigns
+        ? pool.query<{ count: string }>("SELECT count(*)::text AS count FROM poyesh")
+        : Promise.resolve({ rows: [{ count: "0" }] }),
+      canManageMembers
+        ? pool.query<{ count: string }>("SELECT count(*)::text AS count FROM customers")
+        : Promise.resolve({ rows: [{ count: "0" }] }),
+      canViewPayments
+        ? pool.query<{ count: string; paid_total: string }>(
+            `SELECT count(*)::text AS count,
+                    coalesce(sum(amount) FILTER (WHERE status = 'paid'), 0)::text AS paid_total
+             FROM transactions`,
+          )
+        : Promise.resolve({ rows: [{ count: "0", paid_total: "0" }] }),
+      canViewPayments
+        ? pool.query<RecentTransaction>(
+            `SELECT t.id, t.amount::text, t.donor_name, t.status, t.created_at,
+                    c.name AS campaign_name, p.title AS poyesh_title
+             FROM transactions t
+             LEFT JOIN campaigns c ON c.id = t.campaign_id
+             LEFT JOIN poyesh p ON p.id = t.poyesh_id
+             ORDER BY t.created_at DESC LIMIT 5`,
+          )
+        : Promise.resolve({ rows: [] as RecentTransaction[] }),
+      canViewPayments
+        ? pool.query<{ month: string; amount: string; count: string }>(
+            `SELECT to_char(date_trunc('month', created_at AT TIME ZONE 'Asia/Tehran'), 'YYYY-MM') AS month,
+                    coalesce(sum(amount) FILTER (WHERE status = 'paid'), 0)::text AS amount,
+                    count(*)::text AS count
+             FROM transactions
+             WHERE created_at >= date_trunc('month', now()) - interval '5 months'
+             GROUP BY 1 ORDER BY 1`,
+          )
+        : Promise.resolve({ rows: [] as { month: string; amount: string; count: string }[] }),
+      canViewReviews
+        ? pool.query<{ count: string; pending: string }>(
+            `SELECT count(*)::text AS count,
+                    count(*) FILTER (WHERE status = 'pending')::text AS pending
+             FROM reviews`,
+          )
+        : Promise.resolve({ rows: [{ count: "0", pending: "0" }] }),
+      canViewReviews
+        ? pool.query<RecentReview>(
+            `SELECT id, reviewer_name, rating, body, created_at
+             FROM reviews ORDER BY created_at DESC LIMIT 3`,
+          )
+        : Promise.resolve({ rows: [] as RecentReview[] }),
+    ]);
+
+    campaignSummary = campaignSummaryResult.rows[0] ?? zeroSummary;
+    recentCampaigns = campaignRowsResult.rows;
+    poyeshCount = Number(poyeshResult.rows[0]?.count ?? 0);
+    customersCount = Number(customersResult.rows[0]?.count ?? 0);
+    transactionCount = Number(transactionSummaryResult.rows[0]?.count ?? 0);
+    paidTotal = Number(transactionSummaryResult.rows[0]?.paid_total ?? 0);
+    recentTransactions = transactionRowsResult.rows;
+    monthlyTotals = monthRowsResult.rows.map((row) => ({
+      month: row.month,
+      amount: Number(row.amount),
+      count: Number(row.count),
+    }));
+    reviewCount = Number(reviewSummaryResult.rows[0]?.count ?? 0);
+    pendingReviews = Number(reviewSummaryResult.rows[0]?.pending ?? 0);
+    recentReviews = reviewRowsResult.rows;
+  } catch (error) {
+    console.error("[Load dashboard data]:", error);
+    throw new Error("دریافت اطلاعات داشبورد انجام نشد.");
+  }
+
+  const now = new Date();
+  const monthLabels = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + index, 1));
+    const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+    const label = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      month: "short",
+      timeZone: "Asia/Tehran",
+    }).format(date);
+    const value = monthlyTotals.find((item) => item.month === key);
+    return { key, label, amount: value?.amount ?? 0, count: value?.count ?? 0 };
+  });
+  const maxMonthlyAmount = Math.max(1, ...monthLabels.map((month) => month.amount));
+
+  const stats: {
+    title: string;
+    value: string;
+    unit: string;
+    icon: IconName;
+    href: string;
+  }[] = [];
+  if (canManageCampaigns) {
+    stats.push(
+      { title: "کمپین‌ها", value: Number(campaignSummary.total).toLocaleString("fa-IR"), unit: `${Number(campaignSummary.active).toLocaleString("fa-IR")} فعال`, icon: "campaign", href: "/campaigns" },
+      { title: "پویش‌ها", value: poyeshCount.toLocaleString("fa-IR"), unit: "مورد", icon: "campaign", href: "/poyesh" },
+      { title: "دیدگاه‌ها", value: reviewCount.toLocaleString("fa-IR"), unit: `${pendingReviews.toLocaleString("fa-IR")} در انتظار بررسی`, icon: "heart", href: "/reviews" },
+    );
+  }
+  if (canManageMembers) {
+    stats.push({ title: "اعضا و مشتریان", value: customersCount.toLocaleString("fa-IR"), unit: "حساب", icon: "users", href: "/customers" });
+  }
+  if (canViewPayments) {
+    stats.push(
+      { title: "تراکنش‌ها", value: transactionCount.toLocaleString("fa-IR"), unit: "رکورد", icon: "order", href: "/transactions" },
+      { title: "پرداخت موفق", value: currency(paidTotal), unit: "مجموع", icon: "wallet", href: "/reports/transactions" },
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1500px] px-3 py-5 pb-24 md:px-5 md:py-[30px] md:pb-[45px] xl:px-8">
-          <section className="mb-[22px] flex items-end justify-between sm:items-center">
-            <div>
-              <p className="mb-1 text-xs text-[#9aa49e]">دوشنبه، ۲۳ نوامبر</p>
-              <h1 className="m-0 text-xl leading-[1.4] text-[#25352c] sm:text-2xl">صبح بخیر، نگار</h1>
+      <section className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="mb-1 text-xs text-[#9aa49e]">
+            {new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+              weekday: "long",
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+              timeZone: "Asia/Tehran",
+            }).format(new Date())}
+          </p>
+          <h1 className="m-0 text-xl leading-[1.4] text-[#25352c] sm:text-2xl">داشبورد {user.fullName}</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canManageCampaigns && (
+            <Link href="/campaigns/new" className="flex h-10 items-center gap-2 rounded-[9px] bg-[#317253] px-4 text-xs font-bold text-white no-underline">
+              <span className="text-lg leading-none">+</span> کمپین جدید
+            </Link>
+          )}
+          {canViewPayments && (
+            <Link href="/reports/transactions" className="flex h-10 items-center gap-2 rounded-[9px] border border-[#e5ebe6] bg-white px-4 text-xs font-semibold text-[#526158] no-underline">
+              گزارش تراکنش‌ها
+            </Link>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="آمار زنده">
+        {stats.map((stat) => (
+          <Link className="rounded-[13px] border border-[#e8ede8] bg-white p-4 no-underline shadow-[0_3px_15px_rgba(35,64,48,.025)] transition hover:border-[#c8d9ce]" href={stat.href} key={stat.title}>
+            <div className="flex items-start justify-between">
+              <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-[#edf4ef] text-[#4f8066]"><Icon name={stat.icon} size={20} /></span>
+              <Icon name="arrow" size={16} />
             </div>
-            <button className="flex h-11 items-center gap-3 rounded-[10px] bg-[#317253] px-[7px] text-xs font-bold text-white shadow-[0_8px_18px_rgba(49,114,83,.14)] sm:pr-2 sm:pl-[17px]">
-              <span className="hidden sm:inline">کمپین جدید</span>
-              <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-white/[0.14] text-[21px] font-light leading-none">+</span>
-            </button>
-          </section>
+            <p className="mb-1 mt-4 text-[11px] text-[#8d9992]">{stat.title}</p>
+            <strong className="block truncate text-lg text-[#26372e]">{stat.value}</strong>
+            <span className="mt-1 block text-[10px] text-[#9aa49e]">{stat.unit}</span>
+          </Link>
+        ))}
+        {stats.length === 0 && (
+          <p className="rounded-[12px] border border-[#e8ede8] bg-white p-4 text-xs text-[#718077]">
+            برای نمایش آمار، دسترسی یکی از بخش‌های مدیریتی را از مدیر پنل دریافت کنید.
+          </p>
+        )}
+      </section>
 
-          <section className="mb-3.5 grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3.5" aria-label="خلاصه آمار">
-            {stats.map((stat) => (
-              <article className="min-h-[150px] rounded-[13px] border border-[#e8ede8] bg-white px-3 py-[17px] shadow-[0_3px_15px_rgba(35,64,48,.025)] lg:min-h-[166px] lg:px-[18px] lg:pb-[15px]" key={stat.title}>
-                <div className="flex h-8 items-start justify-between text-[#9da7a1]">
-                  <span className="grid h-[38px] w-[38px] place-items-center rounded-[10px] bg-[#edf4ef] text-[#4f8066]"><Icon name={stat.icon} size={20} /></span>
-                  <button className="h-7 w-7 border-0 bg-transparent text-[#a8b0ab]" aria-label={`گزینه‌های ${stat.title}`}><Icon name="dots" size={19} /></button>
-                </div>
-                <p className="mt-3 mb-[5px] text-xs text-[#8d9992]">{stat.title}</p>
-                <div className="flex items-baseline gap-[7px] [direction:rtl]">
-                  <strong className="text-base tracking-[-.4px] text-[#26372e] lg:text-[21px]">{stat.value}</strong>
-                  <span className="text-[10px] text-[#9aa49e]">{stat.unit}</span>
-                </div>
-                <div className="mt-2.5 flex items-center gap-[5px] text-[10px] [direction:rtl]">
-                  <b className={stat.trend === "down" ? "text-[#cf7b67] [direction:ltr]" : "text-[#4a9871] [direction:ltr]"}>{stat.change}</b>
-                  <span className="text-[#adb5b0]"> نسبت به ماه قبل</span>
-                </div>
-              </article>
-            ))}
-          </section>
-
-          <section className="mb-3.5 grid gap-3.5 lg:grid-cols-[minmax(0,2.15fr)_minmax(250px,.85fr)]">
-            <article className="min-h-[326px] rounded-[13px] border border-[#e8ede8] bg-white shadow-[0_3px_15px_rgba(35,64,48,.025)]">
-              <div className="flex h-[69px] items-center justify-between border-b border-[#edf0ec] px-[18px]">
-                <div>
-                  <p className="mb-1 text-xs text-[#9aa49e]">نمودار درآمد</p>
-                  <h2 className="m-0 text-sm text-[#34443b]">رشد فروش در سال جاری</h2>
-                </div>
-                <button className="flex h-[34px] items-center gap-1.5 rounded-[8px] border border-[#edf0ec] bg-white px-[9px] text-[10px] text-[#7e8a83]">۶ ماه گذشته <span className="[&>svg]:rotate-90"><Icon name="chevron" size={15} /></span></button>
-              </div>
-              <div className="grid h-[256px] grid-cols-[34px_minmax(0,1fr)] px-2 py-4 pb-3 sm:grid-cols-[42px_minmax(0,1fr)] sm:px-[18px] sm:pr-2.5">
-                <div className="flex h-[220px] flex-col justify-between text-[9px] text-[#abb4af]">
-                  <span>۳۰م</span><span>۲۴م</span><span>۱۸م</span><span>۱۲م</span><span>۶م</span><span>۰</span>
-                </div>
-                <div className="relative h-[220px] [direction:ltr]">
-                  <div className="absolute inset-x-0 top-0 bottom-[21px] flex flex-col justify-between"><i className="h-px bg-[#edf0ec]" /><i className="h-px bg-[#edf0ec]" /><i className="h-px bg-[#edf0ec]" /><i className="h-px bg-[#edf0ec]" /><i className="h-px bg-[#edf0ec]" /><i className="h-px bg-[#edf0ec]" /></div>
-                  <svg className="absolute inset-x-0 top-0 bottom-[21px] z-[2] h-[calc(100%-21px)] w-full" viewBox="0 0 700 230" preserveAspectRatio="none" aria-label="نمودار درآمد شش ماهه">
-                    <defs>
-                      <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#67b48c" stopOpacity=".28" />
-                        <stop offset="100%" stopColor="#67b48c" stopOpacity=".02" />
-                      </linearGradient>
-                    </defs>
-                    <path d="M0 183 C55 171 75 148 115 153 C155 158 178 123 225 132 C275 142 300 101 350 108 C395 115 420 72 468 82 C514 92 535 55 588 63 C635 70 657 38 700 28 L700 230 L0 230 Z" fill="url(#chartFill)" />
-                    <path d="M0 183 C55 171 75 148 115 153 C155 158 178 123 225 132 C275 142 300 101 350 108 C395 115 420 72 468 82 C514 92 535 55 588 63 C635 70 657 38 700 28" fill="none" stroke="#4c9b72" strokeWidth="4" strokeLinecap="round" />
-                    <circle cx="468" cy="82" r="7" fill="#fff" stroke="#4c9b72" strokeWidth="4" />
-                  </svg>
-                  <div className="absolute z-[3] top-[25px] left-[29%] hidden h-[49px] w-[112px] flex-col items-center justify-center rounded-[8px] border border-[#e7ece8] bg-white shadow-[0_7px_18px_rgba(44,70,56,.1)] [direction:rtl] sm:flex">
-                    <span className="text-[9px] text-[#9aa49e]">شهریور</span>
-                    <strong className="mt-[3px] text-[9px] text-[#506158]">۲۳٬۸۰۰٬۰۰۰ تومان</strong>
-                  </div>
-                  <div className="absolute inset-x-0 bottom-0 flex h-[18px] justify-between text-[9px] text-[#abb4af] [direction:rtl]">
-                    <span>تیر</span><span>مرداد</span><span>شهریور</span><span>مهر</span><span>آبان</span><span>آذر</span>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <article className="min-h-[326px] rounded-[13px] border border-[#e8ede8] bg-white shadow-[0_3px_15px_rgba(35,64,48,.025)]">
-              <div className="flex h-[69px] items-center justify-between border-b border-[#edf0ec] px-[18px]">
-                <div>
-                  <p className="mb-1 text-xs text-[#9aa49e]">وضعیت کمپین‌ها</p>
-                  <h2 className="m-0 text-sm text-[#34443b]">کمپین‌های فعال</h2>
-                </div>
-                <button className="border-0 bg-transparent text-[#9da7a1]" aria-label="گزینه‌های کمپین‌ها"><Icon name="dots" /></button>
-              </div>
-              <div className="grid h-[143px] place-items-center pt-2.5">
-                <div className="relative grid h-[122px] w-[122px] place-items-center rounded-full bg-[conic-gradient(#4d9872_0_72%,#edf2ee_72%_100%)]" aria-label="۷۲ درصد از هدف">
-                  <div className="absolute inset-3 rounded-full bg-white" />
-                  <div className="relative z-[2] flex flex-col items-center">
-                    <strong className="text-xl text-[#34463b]">۷۲٪</strong>
-                    <span className="mt-0.5 text-[9px] text-[#a0aaa4]">از هدف</span>
-                  </div>
-                </div>
-              </div>
-              <div className="mx-[18px] flex h-[54px] items-center justify-center border-y border-[#edf0ec]">
-                <div className="flex items-baseline gap-2"><span className="text-[9px] text-[#9ba49f]">مجموع جمع‌آوری‌شده</span><strong className="text-xs text-[#3d4d44]">۱۴۲٬۸۰۰٬۰۰۰ <small className="text-[9px] text-[#9aa49e]">تومان</small></strong></div>
-              </div>
-              <div className="flex h-[58px] items-center justify-center gap-6 text-[10px] text-[#98a39d]">
-                <div className="flex items-center gap-[5px]"><span className="h-[7px] w-[7px] rounded-full bg-[#4d9872]" /> فعال <strong className="mr-[3px] text-[#4f5e56]">۸</strong></div>
-                <div className="flex items-center gap-[5px]"><span className="h-[7px] w-[7px] rounded-full bg-[#dfe7e2]" /> در انتظار <strong className="mr-[3px] text-[#4f5e56]">۳</strong></div>
-              </div>
-            </article>
-          </section>
-
-          <section className="min-h-[315px] overflow-hidden rounded-[13px] border border-[#e8ede8] bg-white shadow-[0_3px_15px_rgba(35,64,48,.025)]">
-            <div className="flex h-[69px] items-center justify-between border-b border-[#edf0ec] px-[18px]">
+      {canManageCampaigns && (
+        <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]">
+          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <p className="mb-1 text-xs text-[#9aa49e]">جدیدترین تراکنش‌ها</p>
-                <h2 className="m-0 text-sm text-[#34443b]">سفارش‌های اخیر</h2>
+                <p className="mb-1 text-[10px] text-[#9aa49e]">بر اساس داده واقعی تراکنش‌ها</p>
+                <h2 className="m-0 text-sm font-bold text-[#34443b]">پرداخت‌های شش ماه اخیر</h2>
               </div>
-              <button className="flex items-center gap-[7px] border-0 bg-transparent text-[11px] font-bold text-[#4f8066]"><span>مشاهده همه</span><span className="[&>svg]:rotate-180"><Icon name="arrow" size={17} /></span></button>
+              {canViewPayments && <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/reports/transactions">گزارش کامل</Link>}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse [direction:rtl]">
-                <thead>
-                  <tr><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">سفارش</th><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">مشتری</th><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">محصول</th><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">مبلغ</th><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">وضعیت</th><th className="h-11 bg-[#fbfcfb] px-[18px] text-right text-[10px] font-medium whitespace-nowrap text-[#a1aaa5]">زمان</th><th className="h-11 bg-[#fbfcfb] px-[18px]" /></tr>
-                </thead>
-                <tbody>
-                  {orders.map((order) => (
-                    <tr className="border-b border-[#f0f2ef] last:border-b-0" key={order.id}>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]"><strong className="text-[#3f5046]">#{order.id}</strong></td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]"><div className="flex items-center gap-2"><span className="grid h-[29px] w-[29px] place-items-center rounded-full bg-[#edf3ef] text-[9px] font-extrabold text-[#668171]">{order.initials}</span><strong className="text-[#3f5046]">{order.name}</strong></div></td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]">{order.item}</td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]"><strong className="text-[#3f5046]">{order.amount}</strong> <small className="text-[9px] text-[#9fa9a3]">تومان</small></td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]"><span className={`inline-flex h-[27px] items-center gap-[6px] rounded-[7px] px-2 text-[9px] font-bold ${order.status === "پرداخت‌شده" ? "bg-[#edf6f1] text-[#4e8669]" : order.status === "ارسال‌شده" ? "bg-[#eef3f7] text-[#64809a]" : "bg-[#fff4e9] text-[#bd8961]"}`}><i className={`h-[5px] w-[5px] rounded-full ${order.status === "پرداخت‌شده" ? "bg-[#65a884]" : order.status === "ارسال‌شده" ? "bg-[#769bb7]" : "bg-[#d89d70]"}`} />{order.status}</span></td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]">{order.time}</td>
-                      <td className="h-[55px] px-[18px] text-right text-[11px] whitespace-nowrap text-[#78857e]"><button className="grid h-7 w-7 place-items-center border-0 bg-transparent text-[#a3ada7]" aria-label="گزینه‌های سفارش"><Icon name="dots" size={18} /></button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {canViewPayments ? (
+              <div className="grid grid-cols-6 items-end gap-2 border-b border-[#edf0ec] pb-3">
+                {monthLabels.map((month) => (
+                  <div className="grid justify-items-center gap-2" key={month.key}>
+                    <span className="text-center text-[9px] text-[#98a39d]">{currency(month.amount)}</span>
+                    <div className="flex h-28 w-full items-end rounded-t-md bg-[#f3f6f3]">
+                      <div
+                        aria-label={`${month.label}: ${currency(month.amount)}`}
+                        className="w-full rounded-t-md bg-[#68a781]"
+                        style={{ height: `${Math.max(4, (month.amount / maxMonthlyAmount) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-[#87928b]">{month.label}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">برای مشاهده نمودار پرداخت‌ها، دسترسی مالی لازم است.</p>
+            )}
+            {canManageCampaigns && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[9px] bg-[#f7f9f7] p-3">
+                  <p className="m-0 text-[10px] text-[#98a39d]">مبلغ ثبت‌شده برای کمپین‌ها</p>
+                  <strong className="mt-1 block text-xs text-[#34443b]">{currency(campaignSummary.collected)}</strong>
+                </div>
+                <div className="rounded-[9px] bg-[#f7f9f7] p-3">
+                  <p className="m-0 text-[10px] text-[#98a39d]">مجموع هدف کمپین‌ها</p>
+                  <strong className="mt-1 block text-xs text-[#34443b]">{currency(campaignSummary.target)}</strong>
+                </div>
+              </div>
+            )}
+          </article>
+
+          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-sm font-bold text-[#34443b]">کمپین‌های اخیر</h2>
+                <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">آخرین موارد ثبت‌شده</p>
+              </div>
+              <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/campaigns">همه کمپین‌ها</Link>
             </div>
-          </section>
+            {recentCampaigns.length === 0 ? (
+              <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">کمپینی ثبت نشده است.</p>
+            ) : (
+              <div className="grid gap-3">
+                {recentCampaigns.map((campaign) => {
+                  const progress = campaign.target > 0 ? Math.min(100, (campaign.donated / campaign.target) * 100) : 0;
+                  return (
+                    <Link className="rounded-[9px] border border-[#edf0ec] p-3 no-underline" href={`/campaigns/${campaign.id}`} key={campaign.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="truncate text-xs text-[#34443b]">{campaign.name}</strong>
+                        <span className="shrink-0 text-[9px] text-[#87928b]">{campaign.status}</span>
+                      </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#edf2ee]">
+                        <div className="h-full rounded-full bg-[#68a781]" style={{ width: `${progress}%` }} />
+                      </div>
+                      <span className="mt-1 block text-[9px] text-[#98a39d]">{currency(campaign.donated)} از {currency(campaign.target)}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </article>
+        </section>
+      )}
+
+      <section className="mt-5 grid gap-4 xl:grid-cols-2">
+        {canViewPayments && (
+          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-sm font-bold text-[#34443b]">تراکنش‌های اخیر</h2>
+                <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">{transactionCount.toLocaleString("fa-IR")} تراکنش · {currency(paidTotal)} پرداخت موفق</p>
+              </div>
+              <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/transactions">همه تراکنش‌ها</Link>
+            </div>
+            {recentTransactions.length === 0 ? (
+              <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">تراکنشی ثبت نشده است. رکوردهای واقعی پرداخت پس از اجرای مهاجرت در این بخش نمایش داده می‌شوند.</p>
+            ) : (
+              <div className="grid gap-2">
+                {recentTransactions.map((transaction) => (
+                  <Link className="flex items-center justify-between gap-3 rounded-[9px] border border-[#edf0ec] p-3 no-underline" href={`/reports/transactions?query=${encodeURIComponent(transaction.id)}`} key={transaction.id}>
+                    <div className="min-w-0">
+                      <strong className="block truncate text-xs text-[#34443b]">{transaction.donor_name || "پرداخت‌کننده ناشناس"}</strong>
+                      <span className="mt-1 block truncate text-[10px] text-[#98a39d]">{transaction.campaign_name || transaction.poyesh_title || "بدون عنوان"} · {formatJalaliDate(transaction.created_at)}</span>
+                    </div>
+                    <div className="shrink-0 text-left">
+                      <strong className="block text-xs text-[#34443b]">{currency(transaction.amount)}</strong>
+                      <span className="mt-1 block text-[9px] text-[#718077]">{statusLabels[transaction.status] ?? transaction.status}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </article>
+        )}
+
+        {canViewReviews && (
+          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-sm font-bold text-[#34443b]">دیدگاه‌های اخیر</h2>
+                <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">{reviewCount.toLocaleString("fa-IR")} دیدگاه · {pendingReviews.toLocaleString("fa-IR")} در انتظار بررسی</p>
+              </div>
+              <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/reviews">مدیریت دیدگاه‌ها</Link>
+            </div>
+            {recentReviews.length === 0 ? (
+              <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">دیدگاهی ثبت نشده است.</p>
+            ) : (
+              <div className="grid gap-2">
+                {recentReviews.map((review) => (
+                  <article className="rounded-[9px] border border-[#edf0ec] p-3" key={review.id}>
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-xs text-[#34443b]">{review.reviewer_name}</strong>
+                      <span className="text-[10px] text-[#b58a37]">★ {review.rating.toLocaleString("fa-IR")}</span>
+                    </div>
+                    <p className="mb-0 mt-2 line-clamp-2 text-xs leading-5 text-[#657269]">{review.body}</p>
+                    <span className="mt-2 block text-[9px] text-[#98a39d]">{formatJalaliDate(review.created_at)}</span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </article>
+        )}
+      </section>
     </div>
   );
 }

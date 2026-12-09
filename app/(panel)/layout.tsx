@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Sidebar } from "@/components/sidebar";
 import { getPanelUser } from "@/lib/panel-auth";
+import { formatJalaliDate } from "@/lib/formatters";
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
   return (
@@ -36,7 +37,7 @@ async function AuthenticatedPanel({ children }: { children: ReactNode }) {
             </button>
             <button className="hidden h-[42px] items-center gap-2 rounded-[10px] border border-[#edf0ec] bg-white px-[13px] text-xs text-[#69766f] sm:flex">
               <Icon name="calendar" size={18} />
-              <span>۲۳ نوامبر ۲۰۲۶</span>
+              <span>{formatJalaliDate(new Date())}</span>
             </button>
           </div>
         </header>
