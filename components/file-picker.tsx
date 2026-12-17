@@ -29,13 +29,42 @@ export function FilePicker({
   async function upload(file: File | undefined) {
     if (!file) return;
     setError("");
+    const isVideoFile = file.type.startsWith("video/");
+    const maxSize = (allowVideo && isVideoFile ? 50 : 12) * 1024 * 1024;
+    if (file.size > maxSize) {
+      setError(
+        isVideoFile
+          ? "حجم ویدیو نباید بیشتر از ۵۰ مگابایت باشد."
+          : "حجم تصویر نباید بیشتر از ۱۲ مگابایت باشد.",
+      );
+      return;
+    }
+
     setUploading(true);
+    let response: Response;
     try {
       const body = new FormData();
       body.set("file", file);
       if (allowVideo) body.set("allowVideo", "true");
-      const response = await fetch("/api/uploads", { method: "POST", body });
-      const result: unknown = await response.json();
+      response = await fetch("/api/uploads", { method: "POST", body });
+    } catch {
+      setError(
+        "ارتباط با سرور برقرار نشد. اگر فایل بزرگ است، محدودیت حجم درخواست در پراکسی یا وب‌سرور را بررسی کنید.",
+      );
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    try {
+      const responseText = await response.text();
+      let result: unknown;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        result = null;
+      }
+
       if (!response.ok) {
         const message =
           typeof result === "object" &&
@@ -43,7 +72,9 @@ export function FilePicker({
           "error" in result &&
           typeof result.error === "string"
             ? result.error
-            : "بارگذاری فایل انجام نشد.";
+            : response.status === 413
+              ? "حجم فایل از محدودیت سرور یا پراکسی بیشتر است؛ محدودیت درخواست را دست‌کم ۵۱ مگابایت تنظیم کنید."
+              : `بارگذاری توسط سرور رد شد (خطای ${response.status}).`;
         setError(message);
         return;
       }
@@ -53,12 +84,12 @@ export function FilePicker({
         !("url" in result) ||
         typeof result.url !== "string"
       ) {
-        setError("نشانی فایل بارگذاری‌شده معتبر نیست.");
+        setError(`پاسخ سرور معتبر نیست (HTTP ${response.status}).`);
         return;
       }
       onChange(result.url);
     } catch {
-      setError("بارگذاری فایل انجام نشد. اتصال سرور را بررسی کنید.");
+      setError("خواندن پاسخ سرور انجام نشد. دوباره تلاش کنید.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
