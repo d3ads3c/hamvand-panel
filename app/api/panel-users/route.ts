@@ -9,6 +9,7 @@ import {
   normalizeEmail,
 } from "@/lib/panel-auth";
 import { isPanelPermission, type PanelPermission } from "@/lib/panel-permissions";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 type PanelUserListRow = {
   id: string;
@@ -19,11 +20,6 @@ type PanelUserListRow = {
   is_super_admin: boolean;
   created_at: Date;
 };
-
-function isSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  return origin !== null && origin === request.nextUrl.origin;
-}
 
 function parsePermissions(value: unknown): PanelPermission[] | null {
   if (
@@ -81,7 +77,7 @@ export async function POST(request: NextRequest) {
   if (!actor.isSuperAdmin) {
     return NextResponse.json({ error: "دسترسی مدیریت کاربران را ندارید." }, { status: 403 });
   }
-  if (!isSameOrigin(request)) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 

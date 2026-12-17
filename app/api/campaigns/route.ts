@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 export async function GET() {
   const user = await getPanelUser();
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   if (!hasPanelPermission(user, "campaigns")) {
     return NextResponse.json({ success: false, message: "دسترسی ندارید." }, { status: 403 });
   }
-  if (request.headers.get("origin") !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ success: false, message: "درخواست نامعتبر است." }, { status: 403 });
   }
 

@@ -6,6 +6,7 @@ import {
   type ManagedField,
   type ManagedTable,
 } from "@/lib/data-management";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 type RouteContext = { params: Promise<{ table: string; id: string }> };
 
@@ -95,10 +96,6 @@ function parseRecord(table: ManagedTable, body: Record<string, unknown>) {
   return { values } as const;
 }
 
-function isSameOrigin(request: NextRequest): boolean {
-  return request.headers.get("origin") === request.nextUrl.origin;
-}
-
 function databaseError(error: unknown, action: string) {
   if (typeof error === "object" && error !== null && "code" in error) {
     if (error.code === "23505") {
@@ -129,7 +126,9 @@ async function getAuthorizedTable(params: RouteContext) {
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const authorized = await getAuthorizedTable(context);
   if ("error" in authorized) return authorized.error;
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
+    return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
+  }
 
   let body: unknown;
   try {
@@ -162,7 +161,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 export async function DELETE(request: NextRequest, context: RouteContext) {
   const authorized = await getAuthorizedTable(context);
   if ("error" in authorized) return authorized.error;
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
+    return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
+  }
 
   const { table, recordId } = authorized;
   try {

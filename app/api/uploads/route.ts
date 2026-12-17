@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getPanelUser } from "@/lib/panel-auth";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 const storageDirectory = "/var/www/storage/";
 const maxFileSize = 12 * 1024 * 1024;
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "ابتدا وارد پنل شوید." }, { status: 401 });
   }
-  if (request.headers.get("origin") !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 

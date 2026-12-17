@@ -5,12 +5,10 @@ import {
   hashSessionToken,
   PANEL_SESSION_COOKIE,
 } from "@/lib/panel-auth";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 export async function POST(request: NextRequest) {
-  if (
-    request.headers.get("origin") === null ||
-    request.headers.get("origin") !== request.nextUrl.origin
-  ) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 

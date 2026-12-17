@@ -13,6 +13,7 @@ import {
   verifyPassword,
 } from "@/lib/panel-auth";
 import { PANEL_PERMISSION_KEYS } from "@/lib/panel-permissions";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 type LoginRow = {
   id: string;
@@ -23,11 +24,6 @@ type LoginRow = {
   is_super_admin: boolean;
   permissions: string[];
 };
-
-function isSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  return origin !== null && origin === request.nextUrl.origin;
-}
 
 async function ensureInitialAdministrator(): Promise<void> {
   const email = process.env.PANEL_ADMIN_EMAIL
@@ -78,7 +74,7 @@ async function ensureInitialAdministrator(): Promise<void> {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 

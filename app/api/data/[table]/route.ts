@@ -7,6 +7,7 @@ import {
   type ManagedField,
   type ManagedTable,
 } from "@/lib/data-management";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 type RouteContext = { params: Promise<{ table: string }> };
 
@@ -106,10 +107,6 @@ function parseRecord(
   return { values };
 }
 
-function isSameOrigin(request: NextRequest): boolean {
-  return request.headers.get("origin") === request.nextUrl.origin;
-}
-
 function databaseError(error: unknown, action: string) {
   if (typeof error === "object" && error !== null && "code" in error) {
     if (error.code === "23505") {
@@ -181,7 +178,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   if (!hasPanelPermission(user, table.permission)) {
     return NextResponse.json({ error: "دسترسی به این بخش را ندارید." }, { status: 403 });
   }
-  if (!isSameOrigin(request)) {
+  if (!isSameOriginRequest(request.headers, request.nextUrl)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 
