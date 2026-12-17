@@ -12,6 +12,7 @@ export type ManagedField = {
   required?: boolean;
   nullable?: boolean;
   readOnly?: boolean;
+  defaultValue?: string;
   reference?: "campaigns" | "poyesh";
   choices?: { value: string; label: string }[];
 };
@@ -41,6 +42,29 @@ const generatedId = (name: string, label: string): ManagedField => ({
   readOnly: true,
 });
 
+const publicationStatuses = [
+  { value: "draft", label: "پیش‌نویس" },
+  { value: "scheduled", label: "زمان‌بندی‌شده" },
+  { value: "published", label: "منتشرشده" },
+  { value: "archived", label: "بایگانی‌شده" },
+];
+
+const activityStatuses = [
+  { value: "draft", label: "پیش‌نویس" },
+  { value: "scheduled", label: "زمان‌بندی‌شده" },
+  { value: "active", label: "فعال" },
+  { value: "paused", label: "متوقف‌شده" },
+  { value: "completed", label: "تکمیل‌شده" },
+  { value: "archived", label: "بایگانی‌شده" },
+];
+
+const requestStatuses = [
+  { value: "new", label: "جدید" },
+  { value: "in_progress", label: "در حال پیگیری" },
+  { value: "resolved", label: "رسیدگی‌شده" },
+  { value: "spam", label: "هرزنامه" },
+];
+
 export const MANAGED_TABLES: ManagedTable[] = [
   {
     name: "campaigns",
@@ -59,7 +83,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "donated", label: "مبلغ جمع‌آوری‌شده (تومان)", type: "number", required: true },
       { name: "start_date", label: "شروع", type: "datetime", required: true },
       { name: "end_date", label: "پایان", type: "datetime", required: true },
-      { name: "status", label: "وضعیت", type: "text", required: true },
+      { name: "status", label: "وضعیت کمپین", type: "text", required: true, choices: activityStatuses },
       { name: "slug", label: "نشانی یکتا (slug)", type: "text", required: true },
       { name: "img", label: "نشانی تصویر", type: "text", required: true },
     ],
@@ -78,14 +102,23 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "slug", label: "نشانی یکتا (slug)", type: "text", required: true },
       { name: "name", label: "نام محصول", type: "text", required: true },
       { name: "category", label: "دسته‌بندی", type: "text", required: true },
-      { name: "product_type", label: "نوع محصول", type: "text", required: true },
+      {
+        name: "product_type",
+        label: "نوع محصول",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "tree", label: "درخت" },
+          { value: "banner", label: "بنر" },
+        ],
+      },
       { name: "summary", label: "خلاصه", type: "text", required: true },
       { name: "description", label: "توضیحات", type: "text", required: true },
       { name: "features", label: "ویژگی‌ها (JSON)", type: "json", required: true },
       { name: "image_url", label: "نشانی تصویر", type: "text", required: true },
       { name: "image_alt", label: "متن جایگزین تصویر", type: "text", required: true },
       { name: "price_toman", label: "قیمت (تومان)", type: "number", required: true },
-      { name: "status", label: "وضعیت", type: "text", required: true },
+      { name: "status", label: "وضعیت انتشار", type: "text", required: true, defaultValue: "draft", choices: publicationStatuses },
       { name: "options_schema", label: "ساختار گزینه‌ها (JSON)", type: "json", required: true },
       { name: "sort_order", label: "ترتیب نمایش", type: "number", required: true },
       { name: "created_at", label: "زمان ایجاد", type: "datetime", readOnly: true },
@@ -105,7 +138,16 @@ export const MANAGED_TABLES: ManagedTable[] = [
       generatedId("id", "شناسه"),
       { name: "phone", label: "شماره تلفن", type: "text", required: true },
       { name: "red_date", label: "تاریخ ثبت", type: "datetime", required: true },
-      { name: "status", label: "وضعیت", type: "text", required: true },
+      {
+        name: "status",
+        label: "وضعیت حساب",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "active", label: "فعال" },
+          { value: "blocked", label: "مسدود" },
+        ],
+      },
       { name: "sub", label: "اشتراک", type: "text", required: true },
       { name: "full_name", label: "نام و نام خانوادگی", type: "text", nullable: true },
       { name: "email", label: "ایمیل", type: "text", nullable: true },
@@ -127,7 +169,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "email", label: "ایمیل", type: "text", required: true },
       { name: "subject", label: "موضوع", type: "text", nullable: true },
       { name: "body", label: "متن پیام", type: "text", required: true },
-      { name: "status", label: "وضعیت پیگیری", type: "text", required: true },
+      { name: "status", label: "وضعیت پیگیری", type: "text", required: true, defaultValue: "new", choices: requestStatuses },
       { name: "created_at", label: "زمان دریافت", type: "datetime", readOnly: true },
     ],
   },
@@ -142,14 +184,23 @@ export const MANAGED_TABLES: ManagedTable[] = [
     searchFields: ["kind", "category", "name", "phone", "location", "details", "status"],
     fields: [
       generatedId("id", "شناسه"),
-      { name: "kind", label: "نوع حمایت (goods یا skill)", type: "text", required: true },
+      {
+        name: "kind",
+        label: "نوع حمایت",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "goods", label: "کالا" },
+          { value: "skill", label: "مهارت" },
+        ],
+      },
       { name: "category", label: "دسته‌بندی", type: "text", required: true },
       { name: "name", label: "نام", type: "text", required: true },
       { name: "phone", label: "شماره تلفن", type: "text", required: true },
       { name: "location", label: "موقعیت", type: "text", nullable: true },
       { name: "details", label: "جزئیات", type: "text", required: true },
       { name: "availability", label: "زمان در دسترس بودن", type: "text", nullable: true },
-      { name: "status", label: "وضعیت پیگیری", type: "text", required: true },
+      { name: "status", label: "وضعیت پیگیری", type: "text", required: true, defaultValue: "new", choices: requestStatuses },
       { name: "created_at", label: "زمان ثبت", type: "datetime", readOnly: true },
     ],
   },
@@ -171,7 +222,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "body", label: "متن مقاله (JSON)", type: "json", required: true },
       { name: "image_url", label: "نشانی تصویر", type: "text", required: true },
       { name: "image_alt", label: "متن جایگزین تصویر", type: "text", required: true },
-      { name: "status", label: "وضعیت انتشار", type: "text", required: true },
+      { name: "status", label: "وضعیت انتشار", type: "text", required: true, defaultValue: "draft", choices: publicationStatuses },
       { name: "published_at", label: "زمان انتشار", type: "datetime", nullable: true },
       { name: "created_at", label: "زمان ایجاد", type: "datetime", readOnly: true },
       { name: "updated_at", label: "آخرین ویرایش", type: "datetime", readOnly: true },
@@ -195,7 +246,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "description", label: "توضیحات", type: "text", required: true },
       { name: "image_url", label: "نشانی تصویر", type: "text", required: true },
       { name: "image_alt", label: "متن جایگزین تصویر", type: "text", required: true },
-      { name: "status", label: "وضعیت انتشار", type: "text", required: true },
+      { name: "status", label: "وضعیت انتشار", type: "text", required: true, defaultValue: "draft", choices: publicationStatuses },
       { name: "sort_order", label: "ترتیب نمایش", type: "number", required: true },
       { name: "published_at", label: "زمان انتشار", type: "datetime", nullable: true },
       { name: "created_at", label: "زمان ایجاد", type: "datetime", readOnly: true },
@@ -262,7 +313,16 @@ export const MANAGED_TABLES: ManagedTable[] = [
       { name: "title", label: "عنوان", type: "text", required: true },
       { name: "desc", label: "توضیحات", type: "text", nullable: true },
       { name: "link", label: "پیوند رسانه", type: "text", required: true },
-      { name: "status", label: "وضعیت", type: "text", required: true },
+      {
+        name: "status",
+        label: "وضعیت رسانه",
+        type: "text",
+        required: true,
+        choices: [
+          { value: "active", label: "فعال" },
+          { value: "inactive", label: "غیرفعال" },
+        ],
+      },
       { name: "views", label: "بازدید", type: "number", required: true },
     ],
   },
@@ -279,7 +339,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
       generatedId("id", "شناسه"),
       { name: "title", label: "عنوان", type: "text", required: true },
       { name: "desc", label: "توضیحات", type: "text", required: true },
-      { name: "status", label: "وضعیت", type: "text", required: true },
+      { name: "status", label: "وضعیت پویش", type: "text", required: true, choices: activityStatuses },
       { name: "serial", label: "شناسه سریال", type: "text", required: true },
       { name: "slug", label: "نشانی یکتا (slug)", type: "text", required: true },
       { name: "img", label: "نشانی تصویر", type: "text", required: true },
@@ -308,6 +368,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
         label: "وضعیت",
         type: "text",
         required: true,
+        defaultValue: "pending",
         choices: [
           { value: "pending", label: "در انتظار" },
           { value: "paid", label: "پرداخت‌شده" },
@@ -340,6 +401,7 @@ export const MANAGED_TABLES: ManagedTable[] = [
         label: "وضعیت انتشار",
         type: "text",
         required: true,
+        defaultValue: "pending",
         choices: [
           { value: "pending", label: "در انتظار بررسی" },
           { value: "approved", label: "تأییدشده" },

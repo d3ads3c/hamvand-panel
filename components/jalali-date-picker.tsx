@@ -110,14 +110,24 @@ function jalaliToGregorian(jy: number, jm: number, jd: number) {
     timeZone: "UTC",
   });
   const approximateStart = Date.UTC(jy + 621, 2, 17);
-  for (let offset = 0; offset < 8; offset += 1) {
+  let yearStart: Date | undefined;
+  for (let offset = 0; offset < 10; offset += 1) {
     const date = new Date(approximateStart + offset * 86400000);
     const parts = formatter.formatToParts(date);
     const get = (type: Intl.DateTimeFormatPartTypes) =>
       Number(parts.find((part) => part.type === type)?.value);
-    if (get("year") === jy && get("month") === jm && get("day") === jd) return date;
+    if (get("year") === jy && get("month") === 1 && get("day") === 1) {
+      yearStart = date;
+      break;
+    }
   }
-  throw new RangeError(`Invalid Jalali date: ${jy}/${jm}/${jd}`);
+  if (!yearStart) throw new RangeError(`Invalid Jalali date: ${jy}/${jm}/${jd}`);
+
+  const daysBeforeMonth =
+    jm <= 7 ? (jm - 1) * 31 : 6 * 31 + (jm - 7) * 30;
+  return new Date(
+    yearStart.getTime() + (daysBeforeMonth + jd - 1) * 86400000,
+  );
 }
 
 export function jalaliDateToTimestamp(value: string) {

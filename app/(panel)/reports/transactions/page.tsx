@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import PageTemplate from "@/components/pageTemplate";
+import { Icon } from "@/components/icon";
 import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
 import pool from "@/lib/db";
 import { formatJalaliDate, formatToman } from "@/lib/formatters";
@@ -122,30 +123,35 @@ export default async function TransactionReportPage({
 
   return (
     <PageTemplate title="گزارش تراکنش‌ها" desc="وضعیت پرداخت‌ها، مبالغ موفق و جزئیات هر تراکنش">
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_6px_20px_rgba(35,64,48,.03)] sm:p-5">
         <form className="flex flex-wrap items-end gap-2" method="get">
           {filters.campaignId !== undefined && <input name="campaign_id" type="hidden" value={filters.campaignId} />}
           {filters.poyeshId !== undefined && <input name="poyesh_id" type="hidden" value={filters.poyeshId} />}
           <label className="grid gap-1 text-[10px] font-semibold text-[#718077]">
             جست‌وجو
-            <input className="h-10 min-w-48 rounded-[8px] border border-[#e5ebe6] bg-white px-3 text-xs outline-none" defaultValue={filters.query ?? ""} name="query" placeholder="نام، شناسه یا کد پیگیری" />
+            <input className="h-11 min-w-48 rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 text-xs outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]" defaultValue={filters.query ?? ""} name="query" placeholder="نام، شناسه یا کد پیگیری" />
           </label>
           <label className="grid gap-1 text-[10px] font-semibold text-[#718077]">
             وضعیت
-            <select className="h-10 rounded-[8px] border border-[#e5ebe6] bg-white px-3 text-xs outline-none" defaultValue={filters.status ?? ""} name="status">
-              <option value="">همه وضعیت‌ها</option>
-              <option value="paid">پرداخت‌شده</option>
-              <option value="pending">در انتظار</option>
-              <option value="failed">ناموفق</option>
-              <option value="refunded">بازپرداخت‌شده</option>
-            </select>
+            <span className="relative">
+              <select className="h-11 w-full appearance-none rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 pl-10 text-xs outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]" defaultValue={filters.status ?? ""} name="status">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="paid">پرداخت‌شده</option>
+                <option value="pending">در انتظار</option>
+                <option value="failed">ناموفق</option>
+                <option value="refunded">بازپرداخت‌شده</option>
+              </select>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rotate-90 text-[#87928b]">
+                <Icon name="chevron" size={15} />
+              </span>
+            </span>
           </label>
-          <button className="h-10 rounded-[8px] bg-[#317253] px-4 text-xs font-bold text-white" type="submit">اعمال فیلتر</button>
+          <button className="h-11 rounded-xl bg-[#286747] px-5 text-xs font-bold text-white transition hover:bg-[#20583c]" type="submit">اعمال فیلتر</button>
           {(filters.campaignId !== undefined || filters.poyeshId !== undefined || filters.query || filters.status) && (
-            <Link className="flex h-10 items-center text-xs text-[#718077] no-underline" href="/reports/transactions">پاک‌کردن فیلتر</Link>
+            <Link className="flex h-11 items-center rounded-xl px-3 text-xs text-[#718077] no-underline transition hover:bg-[#f5f8f5]" href="/reports/transactions">پاک‌کردن فیلتر</Link>
           )}
         </form>
-        <Link className="flex h-10 items-center rounded-[8px] border border-[#e5ebe6] bg-white px-4 text-xs font-semibold text-[#526158] no-underline" download href={exportHref} prefetch={false}>خروجی CSV</Link>
+        <Link className="flex h-11 items-center rounded-xl border border-[#e5ebe6] bg-white px-4 text-xs font-semibold text-[#526158] no-underline transition hover:border-[#c8d9ce] hover:bg-[#f8faf8]" download href={exportHref} prefetch={false}>خروجی CSV</Link>
       </div>
 
       <section className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -155,28 +161,30 @@ export default async function TransactionReportPage({
           ["مبلغ پرداخت موفق", `${formatToman(summary.paid_amount)} تومان`],
           ["در انتظار", summary.pending_count],
         ].map(([label, value]) => (
-          <article className="rounded-[12px] border border-[#e8ede8] bg-white p-4" key={label}>
-            <p className="m-0 text-[10px] text-[#98a39d]">{label}</p>
-            <strong className="mt-2 block text-lg text-[#34443b]">{typeof value === "string" && value.includes("تومان") ? value : Number(value).toLocaleString("fa-IR")}</strong>
+          <article className="rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_6px_20px_rgba(35,64,48,.025)]" key={label}>
+            <p className="m-0 text-[10px] font-semibold text-[#87928b]">{label}</p>
+            <strong className="mt-2 block truncate text-lg font-extrabold text-[#34443b]">{typeof value === "string" && value.includes("تومان") ? value : Number(value).toLocaleString("fa-IR")}</strong>
           </article>
         ))}
       </section>
 
-      <section className="mt-4 rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+      <section className="mt-4 rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_8px_28px_rgba(35,64,48,.04)] sm:p-5">
         <div className="mb-4">
           <h2 className="m-0 text-sm font-bold text-[#34443b]">روند مبلغ پرداخت‌های موفق</h2>
           <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">شش ماه اخیر · بر اساس تاریخ ثبت پرداخت</p>
         </div>
+        <div className="rounded-xl bg-[#fbfcfb] px-2 pt-4 sm:px-4">
         <div className="grid grid-cols-6 items-end gap-2 border-b border-[#edf0ec] pb-3">
           {months.map((month) => (
-            <div className="grid justify-items-center gap-2" key={month.key}>
-              <span className="text-center text-[9px] text-[#98a39d]">{formatToman(month.amount)}</span>
-              <div className="flex h-28 w-full items-end rounded-t-md bg-[#f3f6f3]">
-                <div className="w-full rounded-t-md bg-[#68a781]" style={{ height: `${Math.max(4, (month.amount / maxAmount) * 100)}%` }} />
+            <div className="grid min-w-0 justify-items-center gap-2" key={month.key}>
+              <span className="w-full truncate text-center text-[9px] font-medium text-[#87928b]" title={formatToman(month.amount)}>{month.amount > 0 ? formatToman(month.amount) : "—"}</span>
+              <div className="flex h-32 w-full items-end overflow-hidden rounded-t-lg bg-[#edf2ee] sm:h-40">
+                <div className="w-full rounded-t-lg bg-gradient-to-t from-[#347554] to-[#78b08a]" style={{ height: `${Math.max(month.amount > 0 ? 5 : 0, (month.amount / maxAmount) * 100)}%` }} />
               </div>
-              <span className="text-[9px] text-[#87928b]">{month.label}</span>
+              <span className="pb-3 text-[10px] font-semibold text-[#718077]">{month.label}</span>
             </div>
           ))}
+        </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-[#98a39d]">
           <span>ناموفق: {Number(summary.failed_count).toLocaleString("fa-IR")}</span>
@@ -184,20 +192,20 @@ export default async function TransactionReportPage({
         </div>
       </section>
 
-      <section className="mt-4 rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+      <section className="mt-4 rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_8px_28px_rgba(35,64,48,.04)] sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="m-0 text-sm font-bold text-[#34443b]">تراکنش‌ها</h2>
+            <h2 className="m-0 text-sm font-extrabold text-[#34443b]">تراکنش‌ها</h2>
             <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">تا ۵۰ مورد تازه‌تر نمایش داده می‌شود.</p>
           </div>
-          <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/transactions/new">ثبت تراکنش</Link>
+          <Link className="rounded-lg bg-[#edf4ef] px-3 py-2 text-[10px] font-bold text-[#4f8066] no-underline transition hover:bg-[#e2eee5]" href="/transactions/new">ثبت تراکنش</Link>
         </div>
         {transactions.length === 0 ? (
-          <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">تراکنشی مطابق این فیلترها پیدا نشد.</p>
+          <p className="rounded-xl bg-[#f7f9f7] p-4 text-xs leading-6 text-[#87928b]">تراکنشی مطابق این فیلترها پیدا نشد.</p>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {transactions.map((transaction) => (
-              <article className="rounded-[9px] border border-[#edf0ec] p-3" key={transaction.id}>
+              <article className="rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-4 transition hover:border-[#c8d9ce] hover:bg-white" key={transaction.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <strong className="block truncate text-xs text-[#34443b]">{transaction.donor_name || "پرداخت‌کننده ناشناس"}</strong>

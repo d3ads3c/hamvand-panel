@@ -43,59 +43,83 @@ export default function LoginForm() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f5f7f4] px-4 py-10">
-      <section className="w-full max-w-[430px] rounded-[16px] border border-[#e8ede8] bg-white p-6 shadow-[0_12px_35px_rgba(35,64,48,.06)] sm:p-9">
-        <div className="mb-8">
-          <div className="mb-5 grid h-11 w-11 place-items-center rounded-[12px] bg-[#1f6548] text-xl font-bold text-white" aria-hidden="true">
-            ه
-          </div>
-          <p className="mb-1 text-xs text-[#8e9b93]">پنل مدیریت هم‌وند</p>
-          <h1 className="m-0 text-xl font-bold text-[#25352c]">ورود به پنل</h1>
-          <p className="mt-2 text-xs leading-6 text-[#87938c]">
-            برای ورود، ایمیل و گذرواژه حساب پنل خود را وارد کنید.
-          </p>
-        </div>
-
-        <form className="grid gap-4" onSubmit={submit}>
-          <label className="grid gap-2 text-xs font-semibold text-[#56665c]">
-            ایمیل
-            <input
-              autoComplete="username"
-              className="h-11 rounded-[9px] border border-[#e5ebe6] bg-[#fcfdfc] px-3 text-left text-sm font-normal text-[#35463d] outline-none focus:border-[#8fb39f] focus:ring-2 focus:ring-[#edf4ef]"
-              dir="ltr"
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              type="email"
-              value={email}
-            />
-          </label>
-          <label className="grid gap-2 text-xs font-semibold text-[#56665c]">
-            گذرواژه
-            <input
-              autoComplete="current-password"
-              className="h-11 rounded-[9px] border border-[#e5ebe6] bg-[#fcfdfc] px-3 text-left text-sm font-normal text-[#35463d] outline-none focus:border-[#8fb39f] focus:ring-2 focus:ring-[#edf4ef]"
-              dir="ltr"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-          </label>
-
-          {error && (
-            <p className="m-0 rounded-[8px] bg-[#fff1ef] px-3 py-2.5 text-xs leading-5 text-[#b34e42]" role="alert">
-              {error}
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f3f6f3] px-4 py-8 sm:py-12">
+      <span aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#dcebe0]/70 blur-3xl" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-[#e6eee8] blur-3xl" />
+      <section className="relative grid w-full max-w-[1000px] overflow-hidden rounded-[26px] border border-[#e3eae5] bg-white shadow-[0_24px_70px_rgba(35,64,48,.10)] lg:grid-cols-2">
+        <div className="p-6 sm:p-10 lg:p-12">
+          <div className="mb-8">
+            <div className="mb-6 grid h-12 w-12 place-items-center rounded-2xl bg-[#1f6548] text-xl font-bold text-white shadow-[0_8px_18px_rgba(31,101,72,.2)]" aria-hidden="true">
+              ه
+            </div>
+            <p className="mb-1 text-xs font-semibold text-[#769080]">پنل مدیریت هم‌وند</p>
+            <h1 className="m-0 text-2xl font-extrabold text-[#25352c]">ورود به پنل</h1>
+            <p className="mb-0 mt-2 text-xs leading-6 text-[#87938c]">
+              برای ادامه، ایمیل و گذرواژه حساب پنل خود را وارد کنید.
             </p>
-          )}
+          </div>
 
-          <button
-            className="mt-1 h-11 rounded-[9px] bg-[#317253] text-xs font-bold text-white transition hover:bg-[#285f44] disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={submitting}
-            type="submit"
-          >
-            {submitting ? "در حال ورود..." : "ورود"}
-          </button>
-        </form>
+          <form className="grid gap-4" onSubmit={submit}>
+            <label className="grid gap-2 text-xs font-semibold text-[#526158]">
+              ایمیل
+              <input
+                autoComplete="username"
+                className="h-12 rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 text-left text-sm font-normal text-[#35463d] outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]"
+                dir="ltr"
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                type="email"
+                value={email}
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-semibold text-[#526158]">
+              گذرواژه
+              <input
+                autoComplete="current-password"
+                className="h-12 rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 text-left text-sm font-normal text-[#35463d] outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]"
+                dir="ltr"
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                type="password"
+                value={password}
+              />
+            </label>
+
+            {error && (
+              <p className="m-0 rounded-xl border border-[#f2ded9] bg-[#fff6f4] px-4 py-3 text-xs leading-5 text-[#b34e42]" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              className="mt-2 h-12 rounded-xl bg-[#286747] text-xs font-bold text-white shadow-[0_6px_16px_rgba(40,103,71,.16)] transition hover:bg-[#20583c] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={submitting}
+              type="submit"
+            >
+              {submitting ? "در حال ورود..." : "ورود امن به پنل"}
+            </button>
+          </form>
+          <p className="mb-0 mt-8 text-center text-[10px] text-[#a0aaa4]">دسترسی محدود به کاربران مجاز پنل</p>
+        </div>
+        <aside className="relative hidden min-h-[540px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#286747] via-[#1f573e] to-[#17452f] p-10 text-white lg:flex lg:p-12">
+          <span aria-hidden="true" className="absolute -left-28 -top-24 h-80 w-80 rounded-full border-[42px] border-white/[0.045]" />
+          <span aria-hidden="true" className="absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#8fc49a]/[0.10] blur-2xl" />
+          <div className="relative">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-2 text-[10px] font-semibold text-[#dcebe0]">
+              <span className="h-2 w-2 rounded-full bg-[#a5d6ad]" />
+              فضای مدیریت هم‌وند
+            </span>
+          </div>
+          <div className="relative">
+            <h2 className="max-w-sm text-3xl font-extrabold leading-[1.6]">مدیریت یکپارچه، برای اثرگذاری بیشتر</h2>
+            <p className="mb-0 mt-4 max-w-sm text-xs leading-7 text-[#c8ddd0]">
+              فعالیت‌ها، کمپین‌ها و گزارش‌های مجموعه را در فضایی امن و یکپارچه دنبال کنید.
+            </p>
+          </div>
+          <div className="relative border-t border-white/15 pt-5 text-[10px] text-[#c8ddd0]">
+            هم‌وند · پنل مدیریت
+          </div>
+        </aside>
       </section>
     </main>
   );

@@ -47,6 +47,19 @@ function reviewStatus(status: string) {
   return labels[status] ?? status;
 }
 
+function activityStatus(status: string) {
+  const labels: Record<string, string> = {
+    draft: "پیش‌نویس",
+    scheduled: "زمان‌بندی‌شده",
+    active: "فعال",
+    paused: "متوقف‌شده",
+    completed: "تکمیل‌شده",
+    archived: "بایگانی‌شده",
+    فعال: "فعال",
+  };
+  return labels[status] ?? status;
+}
+
 export default async function CampaignOrPoyeshDetailPage({
   params,
 }: {
@@ -134,28 +147,34 @@ export default async function CampaignOrPoyeshDetailPage({
   const title = String(isCampaign ? record.name : record.title);
   const reportHref = `/reports/transactions?${targetColumn}=${id}`;
   const editHref = `/${resource}/${id}/edit`;
+  const currentStatus = String(record.status);
+  const statusClass = ["active", "فعال"].includes(currentStatus.toLowerCase())
+    ? "bg-[#edf5ef] text-[#3d7656]"
+    : ["completed", "archived"].includes(currentStatus.toLowerCase())
+      ? "bg-[#f0f3f0] text-[#637369]"
+      : "bg-[#fbf5e9] text-[#9a7a3d]";
 
   return (
     <PageTemplate
       title={title}
       desc={String(record.desc ?? "")}
     >
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Link className="inline-flex items-center gap-2 text-xs font-semibold text-[#4f8066] no-underline" href={`/${resource}`}>
           <Icon name="arrow" size={16} />
           بازگشت به {table.label}
         </Link>
-        <Link className="rounded-[8px] border border-[#e5ebe6] bg-white px-4 py-2.5 text-xs font-semibold text-[#526158] no-underline" href={editHref}>
+        <Link className="rounded-xl border border-[#e5ebe6] bg-white px-4 py-2.5 text-xs font-semibold text-[#526158] no-underline transition hover:border-[#c8d9ce] hover:bg-[#f8faf8]" href={editHref}>
           ویرایش
         </Link>
       </div>
 
-      <section className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,.7fr)]">
-        <article className="overflow-hidden rounded-[13px] border border-[#e8ede8] bg-white">
+      <section className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,.7fr)]">
+        <article className="overflow-hidden rounded-2xl border border-[#e5ebe6] bg-white shadow-[0_8px_28px_rgba(35,64,48,.04)]">
           <div className="p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#edf4ef] px-3 py-1 text-[10px] font-semibold text-[#4f8066]">
-                {String(record.status)}
+              <span className={`rounded-full px-3 py-1 text-[10px] font-semibold ${statusClass}`}>
+                {activityStatus(currentStatus)}
               </span>
               {isCampaign && (
                 <span className="text-[10px] text-[#98a39d]">
@@ -170,14 +189,14 @@ export default async function CampaignOrPoyeshDetailPage({
                 </span>
               )}
             </div>
-            <h2 className="mb-0 mt-4 text-base font-bold text-[#34443b]">{title}</h2>
+            <h2 className="mb-0 mt-4 text-lg font-extrabold text-[#34443b]">{title}</h2>
             <p className="mb-0 mt-2 text-xs leading-6 text-[#748078]">{String(record.desc)}</p>
             <p className="mb-0 mt-3 text-left text-[10px] text-[#9aa49e]" dir="ltr">
               {String(record.slug)}
             </p>
           </div>
           {isCampaign && (
-            <div className="grid gap-3 border-t border-[#edf0ec] bg-[#fcfdfc] p-5 sm:grid-cols-2">
+            <div className="grid gap-3 border-t border-[#edf0ec] bg-[#fbfcfb] p-5 sm:grid-cols-2">
               <div>
                 <p className="m-0 text-[10px] text-[#98a39d]">مبلغ هدف</p>
                 <strong className="mt-1 block text-sm text-[#34443b]">{formatToman(record.target as number | string)} تومان</strong>
@@ -191,17 +210,17 @@ export default async function CampaignOrPoyeshDetailPage({
         </article>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-5">
-            <p className="m-0 text-[10px] text-[#98a39d]">پرداخت‌های موفق</p>
-            <strong className="mt-2 block text-2xl text-[#34443b]">{paidSummary.count.toLocaleString("fa-IR")}</strong>
+          <article className="rounded-2xl border border-[#e5ebe6] bg-white p-5 shadow-[0_8px_28px_rgba(35,64,48,.04)]">
+            <p className="m-0 text-[10px] font-semibold text-[#87928b]">پرداخت‌های موفق</p>
+            <strong className="mt-2 block text-2xl font-extrabold text-[#34443b]">{paidSummary.count.toLocaleString("fa-IR")}</strong>
             <span className="mt-1 block text-[10px] text-[#718077]">{formatToman(paidSummary.amount)} تومان</span>
             {!canViewPayments && (
               <p className="mb-0 mt-2 text-[10px] text-[#9aa49e]">برای مشاهده جزئیات تراکنش‌ها دسترسی پرداخت لازم است.</p>
             )}
           </article>
-          <article className="rounded-[13px] border border-[#e8ede8] bg-white p-5">
-            <p className="m-0 text-[10px] text-[#98a39d]">دیدگاه‌ها</p>
-            <strong className="mt-2 block text-2xl text-[#34443b]">{reviewSummary.count.toLocaleString("fa-IR")}</strong>
+          <article className="rounded-2xl border border-[#e5ebe6] bg-white p-5 shadow-[0_8px_28px_rgba(35,64,48,.04)]">
+            <p className="m-0 text-[10px] font-semibold text-[#87928b]">دیدگاه‌ها</p>
+            <strong className="mt-2 block text-2xl font-extrabold text-[#34443b]">{reviewSummary.count.toLocaleString("fa-IR")}</strong>
             <span className="mt-1 block text-[10px] text-[#718077]">
               میانگین امتیاز {reviewSummary.average ? `${reviewSummary.average.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} از ۵` : "—"}
             </span>
@@ -210,10 +229,10 @@ export default async function CampaignOrPoyeshDetailPage({
       </section>
 
       <section className="mt-5 grid gap-4 xl:grid-cols-2">
-        <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+        <article className="rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_8px_28px_rgba(35,64,48,.04)] sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h2 className="m-0 text-sm font-bold text-[#34443b]">تراکنش‌های اخیر</h2>
+              <h2 className="m-0 text-sm font-extrabold text-[#34443b]">تراکنش‌های اخیر</h2>
               <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">نمایش ۱۰ مورد آخر برای این {isCampaign ? "کمپین" : "پویش"}</p>
             </div>
             {canViewPayments && (
@@ -221,13 +240,13 @@ export default async function CampaignOrPoyeshDetailPage({
             )}
           </div>
           {!canViewPayments ? (
-            <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">دسترسی نمایش جزئیات تراکنش‌ها برای حساب شما فعال نیست.</p>
+            <p className="rounded-xl bg-[#f7f9f7] p-4 text-xs leading-6 text-[#87928b]">دسترسی نمایش جزئیات تراکنش‌ها برای حساب شما فعال نیست.</p>
           ) : transactions.length === 0 ? (
-            <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">هنوز تراکنشی برای این مورد ثبت نشده است.</p>
+            <p className="rounded-xl bg-[#f7f9f7] p-4 text-xs leading-6 text-[#87928b]">هنوز تراکنشی برای این مورد ثبت نشده است.</p>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid gap-2.5">
               {transactions.map((transaction) => (
-                <div className="rounded-[9px] border border-[#edf0ec] p-3" key={transaction.id}>
+                <div className="rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-3" key={transaction.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <strong className="block truncate text-xs text-[#34443b]">{transaction.donor_name || "پرداخت‌کننده ناشناس"}</strong>
@@ -249,20 +268,20 @@ export default async function CampaignOrPoyeshDetailPage({
           )}
         </article>
 
-        <article className="rounded-[13px] border border-[#e8ede8] bg-white p-4 sm:p-5">
+        <article className="rounded-2xl border border-[#e5ebe6] bg-white p-4 shadow-[0_8px_28px_rgba(35,64,48,.04)] sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h2 className="m-0 text-sm font-bold text-[#34443b]">دیدگاه‌های اخیر</h2>
+              <h2 className="m-0 text-sm font-extrabold text-[#34443b]">دیدگاه‌های اخیر</h2>
               <p className="mb-0 mt-1 text-[10px] text-[#9aa49e]">نمایش ۱۰ مورد آخر برای این {isCampaign ? "کمپین" : "پویش"}</p>
             </div>
             <Link className="text-[10px] font-bold text-[#4f8066] no-underline" href="/reviews">مدیریت دیدگاه‌ها</Link>
           </div>
           {reviews.length === 0 ? (
-            <p className="rounded-[8px] bg-[#f7f9f7] p-4 text-xs text-[#87928b]">هنوز دیدگاهی برای این مورد ثبت نشده است.</p>
+            <p className="rounded-xl bg-[#f7f9f7] p-4 text-xs leading-6 text-[#87928b]">هنوز دیدگاهی برای این مورد ثبت نشده است.</p>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid gap-2.5">
               {reviews.map((review) => (
-                <div className="rounded-[9px] border border-[#edf0ec] p-3" key={review.id}>
+                <div className="rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-3" key={review.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <strong className="text-xs text-[#34443b]">{review.reviewer_name}</strong>

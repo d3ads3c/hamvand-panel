@@ -102,7 +102,7 @@ export function Sidebar({ user }: { user: PanelUser }) {
   }
 
   return (
-    <aside className="fixed inset-x-0 bottom-0 z-20 h-16 border-t border-[#e8ede8] bg-white px-2 py-[7px] md:sticky md:inset-y-0 md:flex md:h-screen md:flex-col md:border-t-0 md:border-l md:px-[9px] md:py-[27px] lg:px-[12px] xl:px-[18px] xl:py-[27px]">
+    <aside className="fixed inset-x-0 bottom-0 z-20 h-16 border-t border-[#e5ebe6] bg-white/95 px-2 py-[7px] shadow-[0_-8px_24px_rgba(35,64,48,.04)] backdrop-blur-xl md:sticky md:inset-y-0 md:flex md:h-screen md:flex-col md:border-t-0 md:border-l md:px-[9px] md:py-[27px] md:shadow-none md:backdrop-blur-none lg:px-[12px] xl:px-[18px] xl:py-[27px]">
       <Link
         className="hidden h-[54px] items-center gap-[11px] border-b border-[#edf0ec] px-2.5 pb-[18px] no-underline md:flex md:justify-center lg:justify-start xl:flex"
         href="/"
@@ -135,7 +135,7 @@ export function Sidebar({ user }: { user: PanelUser }) {
                     <Link
                       aria-current={active ? "page" : undefined}
                       aria-label={item.label}
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center gap-3 rounded-[10px] px-0 text-sm font-semibold no-underline transition md:w-full md:justify-start md:px-[13px] ${active ? "bg-[#317253] text-white shadow-[0_8px_18px_rgba(49,114,83,.14)]" : "text-[#718077] hover:bg-[#f6f8f5] hover:text-[#285d46]"}`}
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center gap-3 rounded-xl px-0 text-sm font-semibold no-underline transition md:w-full md:justify-start md:px-[13px] ${active ? "bg-[#286747] text-white shadow-[0_8px_18px_rgba(49,114,83,.16)]" : "text-[#718077] hover:bg-[#f1f6f2] hover:text-[#285d46]"}`}
                       href={item.href}
                       key={item.href}
                       title={item.label}
@@ -156,7 +156,7 @@ export function Sidebar({ user }: { user: PanelUser }) {
           <p className="mb-2 text-[10px] leading-4 text-[#b34e42]" role="alert">{logoutError}</p>
         )}
         <button
-          className="flex h-12 w-full items-center justify-center gap-3 rounded-[10px] border-0 bg-transparent px-0 text-sm font-semibold text-[#718077] hover:bg-[#f6f8f5] hover:text-[#285d46] md:px-[13px] lg:justify-start"
+          className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border-0 bg-transparent px-0 text-sm font-semibold text-[#718077] transition hover:bg-[#f1f6f2] hover:text-[#285d46] md:px-[13px] lg:justify-start"
           onClick={() => void logout()}
           type="button"
         >

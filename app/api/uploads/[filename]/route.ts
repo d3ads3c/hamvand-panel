@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 
-const storageDirectory = "/var/www/storage/";
+const storageDirectory = "/var/www/hamvand/";
 const contentTypes: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",

@@ -4,16 +4,20 @@ import { useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 
 const fieldClass =
-  "min-h-10 w-full rounded-[8px] border border-[#e5ebe6] bg-[#fcfdfc] px-3 text-xs font-normal text-[#35463d] outline-none focus:border-[#8fb39f]";
+  "min-h-11 w-full rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 text-xs font-normal text-[#35463d] outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]";
 
 export function FilePicker({
   value,
   onChange,
   label,
+  id,
+  required = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  id?: string;
+  required?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -59,14 +63,15 @@ export function FilePicker({
 
   return (
     <div className="grid gap-2">
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
           aria-label={label}
           className={`${fieldClass} min-w-0`}
           dir="ltr"
+          id={id}
           onChange={(event) => onChange(event.target.value)}
           placeholder="نشانی فایل یا بارگذاری فایل"
-          required
+          required={required}
           value={value}
         />
         <input
@@ -77,7 +82,7 @@ export function FilePicker({
           type="file"
         />
         <button
-          className="flex shrink-0 items-center gap-2 rounded-[8px] border border-[#e5ebe6] bg-white px-3 text-[10px] font-semibold text-[#526158] disabled:opacity-50"
+          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#e5ebe6] bg-white px-4 text-[10px] font-semibold text-[#526158] transition hover:border-[#c8d9ce] hover:bg-[#f8faf8] disabled:cursor-not-allowed disabled:opacity-50"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
           type="button"
@@ -87,16 +92,22 @@ export function FilePicker({
         </button>
       </div>
       {value.startsWith("/api/uploads/") && (
-        // Uploaded files are served as images by the upload route.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt={`پیش‌نمایش ${label}`}
-          className="h-20 w-20 rounded-lg border border-[#edf0ec] object-cover"
-          src={value}
-        />
+        <div className="flex items-center gap-3 rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-3">
+          {/* Uploaded files are served as images by the upload route. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt={`پیش‌نمایش ${label}`}
+            className="h-16 w-16 rounded-lg border border-[#edf0ec] object-cover"
+            src={value}
+          />
+          <div className="min-w-0">
+            <strong className="block text-[10px] text-[#526158]">تصویر آماده است</strong>
+            <span className="mt-1 block truncate text-left text-[9px] text-[#98a39d]" dir="ltr">{value}</span>
+          </div>
+        </div>
       )}
       {error && (
-        <p className="m-0 text-[10px] text-[#b34e42]" role="alert">
+        <p className="m-0 rounded-lg bg-[#fff6f4] px-3 py-2 text-[10px] text-[#b34e42]" role="alert">
           {error}
         </p>
       )}
