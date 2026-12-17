@@ -2,20 +2,24 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { getPanelUser } from "@/lib/panel-auth";
+import { getPanelUser, hasPanelPermission } from "@/lib/panel-auth";
 import {
   getPublicMediaUrl,
   MEDIA_STORAGE_DIRECTORY,
 } from "@/lib/media-storage";
 import { isSameOriginRequest } from "@/lib/request-origin";
 
-const maxFileSize = 12 * 1024 * 1024;
+const maxImageSize = 12 * 1024 * 1024;
+const maxVideoSize = 50 * 1024 * 1024;
 const allowedTypes = new Map([
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
   ["image/webp", "webp"],
   ["image/gif", "gif"],
   ["image/avif", "avif"],
+  ["video/mp4", "mp4"],
+  ["video/webm", "webm"],
+  ["video/quicktime", "mov"],
 ]);
 
 export async function POST(request: NextRequest) {
@@ -27,9 +31,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
 
+  const maxRequestSize = maxVideoSize + 64 * 1024;
   const contentLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > maxFileSize + 64 * 1024) {
-    return NextResponse.json({ error: "حجم فایل باید کمتر از ۱۲ مگابایت باشد." }, { status: 413 });
+  if (Number.isFinite(contentLength) && contentLength > maxRequestSize) {
+    return NextResponse.json({ error: "حجم ویدیو باید کمتر از ۵۰ مگابایت باشد." }, { status: 413 });
   }
 
   let formData: FormData;
@@ -42,12 +47,25 @@ export async function POST(request: NextRequest) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "فایلی برای بارگذاری انتخاب نشده است." }, { status: 400 });
   }
-  if (file.size === 0 || file.size > maxFileSize) {
-    return NextResponse.json({ error: "حجم فایل باید بین ۱ بایت تا ۱۲ مگابایت باشد." }, { status: 413 });
-  }
   const extension = allowedTypes.get(file.type);
   if (!extension) {
-    return NextResponse.json({ error: "فقط فایل‌های تصویری JPG، PNG، WebP، GIF و AVIF مجاز هستند." }, { status: 415 });
+    return NextResponse.json({ error: "فرمت فایل پشتیبانی نمی‌شود." }, { status: 415 });
+  }
+  const isVideo = file.type.startsWith("video/");
+  const allowVideo = formData.get("allowVideo") === "true";
+  if (isVideo && (!allowVideo || !hasPanelPermission(user, "campaigns"))) {
+    return NextResponse.json({ error: "بارگذاری ویدیو فقط در بخش گالری مجاز است." }, { status: 403 });
+  }
+  const maxFileSize = isVideo ? maxVideoSize : maxImageSize;
+  if (file.size === 0 || file.size > maxFileSize) {
+    return NextResponse.json(
+      {
+        error: isVideo
+          ? "حجم ویدیو باید بین ۱ بایت تا ۵۰ مگابایت باشد."
+          : "حجم تصویر باید بین ۱ بایت تا ۱۲ مگابایت باشد.",
+      },
+      { status: 413 },
+    );
   }
 
   const filename = `${randomUUID()}.${extension}`;

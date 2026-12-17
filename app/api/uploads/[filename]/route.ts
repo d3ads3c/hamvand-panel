@@ -9,6 +9,9 @@ const contentTypes: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   avif: "image/avif",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 };
 
 export async function GET(
@@ -17,7 +20,7 @@ export async function GET(
 ) {
   const { filename } = await params;
   const match = filename.match(
-    /^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(jpg|png|webp|gif|avif)$/i,
+    /^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(jpg|png|webp|gif|avif|mp4|webm|mov)$/i,
   );
   if (!match) return NextResponse.json({ error: "فایل پیدا نشد." }, { status: 404 });
 

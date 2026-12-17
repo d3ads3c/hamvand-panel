@@ -13,12 +13,14 @@ export function FilePicker({
   label,
   id,
   required = false,
+  allowVideo = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   id?: string;
   required?: boolean;
+  allowVideo?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -31,6 +33,7 @@ export function FilePicker({
     try {
       const body = new FormData();
       body.set("file", file);
+      if (allowVideo) body.set("allowVideo", "true");
       const response = await fetch("/api/uploads", { method: "POST", body });
       const result: unknown = await response.json();
       if (!response.ok) {
@@ -62,6 +65,8 @@ export function FilePicker({
     }
   }
 
+  const isVideo = /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(value);
+
   return (
     <div className="grid gap-2">
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -76,7 +81,11 @@ export function FilePicker({
           value={value}
         />
         <input
-          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          accept={
+            allowVideo
+              ? "image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
+              : "image/jpeg,image/png,image/webp,image/gif,image/avif"
+          }
           className="hidden"
           onChange={(event) => void upload(event.target.files?.[0])}
           ref={inputRef}
@@ -95,15 +104,26 @@ export function FilePicker({
       {(value.startsWith("/api/uploads/") ||
         value.startsWith(`${MEDIA_PUBLIC_BASE_URL}/`)) && (
         <div className="flex items-center gap-3 rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-3">
-          {/* Uploaded files are served as images by the upload route. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            alt={`پیش‌نمایش ${label}`}
-            className="h-16 w-16 rounded-lg border border-[#edf0ec] object-cover"
-            src={value}
-          />
+          {isVideo ? (
+            <video
+              aria-label={`پیش‌نمایش ${label}`}
+              className="h-20 max-w-40 rounded-lg border border-[#edf0ec] object-cover"
+              controls
+              preload="metadata"
+              src={value}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              alt={`پیش‌نمایش ${label}`}
+              className="h-16 w-16 rounded-lg border border-[#edf0ec] object-cover"
+              src={value}
+            />
+          )}
           <div className="min-w-0">
-            <strong className="block text-[10px] text-[#526158]">تصویر آماده است</strong>
+            <strong className="block text-[10px] text-[#526158]">
+              {isVideo ? "ویدیو آماده است" : "تصویر آماده است"}
+            </strong>
             <span className="mt-1 block truncate text-left text-[9px] text-[#98a39d]" dir="ltr">{value}</span>
           </div>
         </div>

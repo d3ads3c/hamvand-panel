@@ -232,6 +232,7 @@ function FieldInput({
         label={field.label}
         onChange={onChange}
         required={field.required}
+        allowVideo={field.name === "link"}
         value={String(value ?? "")}
       />
     );
