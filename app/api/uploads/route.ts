@@ -3,9 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getPanelUser } from "@/lib/panel-auth";
+import {
+  getPublicMediaUrl,
+  MEDIA_STORAGE_DIRECTORY,
+} from "@/lib/media-storage";
 import { isSameOriginRequest } from "@/lib/request-origin";
 
-const storageDirectory = "/var/www/storage/";
 const maxFileSize = 12 * 1024 * 1024;
 const allowedTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -49,12 +52,13 @@ export async function POST(request: NextRequest) {
 
   const filename = `${randomUUID()}.${extension}`;
   try {
-    await mkdir(storageDirectory, { recursive: true });
-    await writeFile(path.join(storageDirectory, filename), Buffer.from(await file.arrayBuffer()), {
-      flag: "wx",
-      mode: 0o640,
-    });
-    return NextResponse.json({ url: `/api/uploads/${filename}` }, { status: 201 });
+    await mkdir(MEDIA_STORAGE_DIRECTORY, { recursive: true, mode: 0o755 });
+    await writeFile(
+      path.join(MEDIA_STORAGE_DIRECTORY, filename),
+      Buffer.from(await file.arrayBuffer()),
+      { flag: "wx", mode: 0o644 },
+    );
+    return NextResponse.json({ url: getPublicMediaUrl(filename) }, { status: 201 });
   } catch (error) {
     console.error("[Save uploaded file]:", error);
     return NextResponse.json(

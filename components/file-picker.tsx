@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { MEDIA_PUBLIC_BASE_URL } from "@/lib/media-public";
 
 const fieldClass =
   "min-h-11 w-full rounded-xl border border-[#e3eae5] bg-[#fbfcfb] px-3 text-xs font-normal text-[#35463d] outline-none transition focus:border-[#8fb39f] focus:bg-white focus:ring-2 focus:ring-[#eaf2ec]";
@@ -91,7 +92,8 @@ export function FilePicker({
           {uploading ? "در حال بارگذاری..." : "انتخاب فایل"}
         </button>
       </div>
-      {value.startsWith("/api/uploads/") && (
+      {(value.startsWith("/api/uploads/") ||
+        value.startsWith(`${MEDIA_PUBLIC_BASE_URL}/`)) && (
         <div className="flex items-center gap-3 rounded-xl border border-[#e9eeea] bg-[#fcfdfc] p-3">
           {/* Uploaded files are served as images by the upload route. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

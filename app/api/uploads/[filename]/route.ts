@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { MEDIA_STORAGE_DIRECTORY } from "@/lib/media-storage";
 
-const storageDirectory = "/var/www/hamvand/";
 const contentTypes: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",
@@ -22,7 +22,7 @@ export async function GET(
   if (!match) return NextResponse.json({ error: "فایل پیدا نشد." }, { status: 404 });
 
   try {
-    const bytes = await readFile(path.join(storageDirectory, filename));
+    const bytes = await readFile(path.join(MEDIA_STORAGE_DIRECTORY, filename));
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": contentTypes[match[2].toLowerCase()],
